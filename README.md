@@ -1,6 +1,6 @@
 # Rocket Rubble
 
-Blast drifting rocks to rubble from a little rocket. Big rocks split in two, twice, and saucers come looking for you. Played with a keyboard.
+Blast drifting rocks to rubble from a little rocket. Big rocks split in two, twice, and saucers come looking for you. Shoot them first for powerups. Played with a keyboard.
 
 Still being made: there are no touch controls yet.
 
@@ -23,7 +23,7 @@ It fills the box it's given, so give it a height. The `index.html` in the folder
 |---|---|
 | Turn | ← → or A D |
 | Thrust | ↑ or W |
-| Fire | Space |
+| Fire | Space, held for the machine gun |
 | Hyperspace | ↓ or S |
 | Pause | P or Escape |
 

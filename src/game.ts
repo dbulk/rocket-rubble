@@ -1,9 +1,9 @@
 import type { Random } from './random.ts';
 import { HEIGHT, WIDTH, angleOf, between, distance, drift, vector, type Body, type Point } from './space.ts';
+import { WEAPONS, WEAPON_SECONDS, type PowerupType, type Weapon } from './weapons.ts';
 
 export const SHIPS = 3;
 export const EXTRA_SHIP = 10000; // points for each one
-export const MAX_SHOTS = 4; // of the player's at once
 export const ROCK_SHAPES = 5;
 
 export const SHIP_RADIUS = 11;
@@ -14,8 +14,10 @@ const THRUST = 280;
 const DRAG = 0.45; // share of its speed a coasting ship loses each second, roughly
 const MAX_SPEED = 420;
 
-const SHOT_SPEED = 480;
-const SHOT_SECONDS = 1.1;
+const DROP_RADIUS = 14;
+const DROP_SPEED = 35;
+export const DROP_SECONDS = 10; // before a powerup is gone
+const SAFE_SECONDS = 1.2; // after a shield takes a hit, to get away from the pieces
 
 const RETURN_SECONDS = 2;
 const CLEARING = 130; // how far everything has to be from the middle for a new ship to appear
@@ -27,6 +29,10 @@ const MORE_ROCKS = 2; // each wave
 const MAX_ROCKS = 11; // at the start of a wave
 const ROCK_CLEARANCE = 170; // from the ship when a wave starts
 const WAVE_SECONDS = 2; // between waves
+const FIRST_IRON = 3; // the first wave with an iron rock. Every second wave after has one more.
+const MAX_IRON = 5;
+export const IRON_HITS = 3;
+const IRON_WORTH = 3; // times the points of a plain one
 
 const SAUCER_SHOTS = 2;
 const SAUCER_RELOAD = 1;
@@ -56,18 +62,34 @@ export const SAUCERS: Readonly<Record<SaucerSize, { radius: number, points: numb
 export interface Ship extends Body { angle: number, thrusting: boolean }
 
 /** The shape picks a drawing. That and the angle are only for looks, as rocks are hit as circles. */
-export interface Rock extends Body { readonly size: RockSize, readonly shape: number, angle: number, readonly spin: number }
+export interface Rock extends Body {
+  readonly size: RockSize, readonly shape: number, angle: number, readonly spin: number
+  /** Only large rocks are iron. They take more hits, and break into plain ones. */
+  readonly iron: boolean
+  hits: number // left to take
+}
 
 export interface Saucer extends Body { readonly size: SaucerSize, reload: number, turn: number }
 
 /** Life is the seconds it has left */
-export interface Shot extends Body { readonly from: 'ship' | 'saucer', life: number }
+export interface Shot extends Body {
+  readonly from: 'ship' | 'saucer', readonly weapon: Weapon, life: number
+  readonly volley: number // the same for all that were fired at once
+  readonly passed: Rock[] // which it can't hit, having gone through them or the rock they came from
+}
 
-/** Turn runs from -1 (left) to 1 (right) */
-export interface Controls { turn: number, thrust: boolean }
+/** A powerup to fly into. Life is the seconds it has left. */
+export interface Drop extends Body { readonly type: PowerupType, life: number }
+
+/** Turn runs from -1 (left) to 1 (right). Fire is whether it's held, which only matters to an automatic weapon. */
+export interface Controls { turn: number, thrust: boolean, fire: boolean }
 
 export type GameEvent =
-  | { type: 'fire' | 'saucerFire' | 'jump' | 'extra' | 'wave' }
+  | { type: 'saucerFire' | 'jump' | 'extra' | 'wave' }
+  | { type: 'fire', weapon: Weapon }
+  | { type: 'expire' } // the weapon ran out
+  | { type: 'pickup', powerup: PowerupType, x: number, y: number }
+  | { type: 'dent' | 'shield', x: number, y: number } // an iron rock or the shield took a hit
   | { type: 'beat', high: boolean }
   | { type: 'rock', size: RockSize, x: number, y: number } // broken, like the next two
   | { type: 'saucer' | 'ship', x: number, y: number };
@@ -82,6 +104,15 @@ export class Game {
   rocks: Rock[] = [];
   shots: Shot[] = [];
   saucer: Saucer | undefined;
+  drops: Drop[] = [];
+  weapon: Weapon = 'gun';
+  /** Seconds until it's back to the gun */
+  weaponLeft = 0;
+  shielded = false;
+  /** Seconds that nothing can hit the ship */
+  safe = 0;
+  private reload = 0;
+  private volleys = 0; // fired so far
   private readonly random: Random;
   private events: GameEvent[] = [];
   private jumping = false;
@@ -104,11 +135,18 @@ export class Game {
   }
 
   fire (): void {
-    const { ship } = this;
-    if (ship !== undefined && this.countShots('ship') < MAX_SHOTS) {
-      this.shoot('ship', ship, ship.angle, SHIP_RADIUS);
-      this.events.push({ type: 'fire' });
+    const { ship, weapon } = this;
+    const { limit, reload, count, across, wobble } = WEAPONS[weapon];
+    if (ship === undefined || this.reload > 0 || this.countVolleys('ship') >= limit) {
+      return;
     }
+    this.reload = reload;
+    this.volleys++;
+    const aim = ship.angle + (this.random() * 2 - 1) * wobble;
+    for (let i = 0; i < count; i++) {
+      this.shoot('ship', weapon, ship, aim + (i - (count - 1) / 2) * across / count, SHIP_RADIUS);
+    }
+    this.events.push({ type: 'fire', weapon });
   }
 
   /** Into hyperspace, to come out anywhere at all */
@@ -125,6 +163,7 @@ export class Game {
   step (dt: number, controls: Controls): GameEvent[] {
     if (!this.over) {
       this.moveShip(dt, controls);
+      this.runWeapon(dt, controls);
       for (const rock of this.rocks) {
         drift(rock, dt);
         rock.angle += rock.spin * dt;
@@ -135,6 +174,7 @@ export class Game {
         shot.life -= dt;
       }
       this.shots = this.shots.filter(({ life }) => life > 0);
+      this.moveDrops(dt);
       this.hitWithShots();
       this.crash();
       this.runWave(dt);
@@ -166,12 +206,54 @@ export class Game {
     drift(ship, dt);
   }
 
+  /** Nothing runs out while there's no ship to use it */
+  private runWeapon (dt: number, { fire }: Controls): void {
+    this.reload -= dt;
+    if (this.ship === undefined) {
+      return;
+    }
+    this.safe = Math.max(0, this.safe - dt);
+    if (this.weapon !== 'gun') {
+      this.weaponLeft -= dt;
+      if (this.weaponLeft <= 0) {
+        this.weapon = 'gun';
+        this.events.push({ type: 'expire' });
+      }
+    }
+    if (fire && WEAPONS[this.weapon].automatic) {
+      this.fire();
+    }
+  }
+
+  private moveDrops (dt: number): void {
+    this.drops = this.drops.filter((drop) => {
+      drift(drop, dt);
+      drop.life -= dt;
+      if (this.ship === undefined || distance(drop, this.ship) > SHIP_RADIUS + DROP_RADIUS) {
+        return drop.life > 0;
+      }
+      this.take(drop.type);
+      this.events.push({ type: 'pickup', powerup: drop.type, x: drop.x, y: drop.y });
+      return false;
+    });
+  }
+
+  take (type: PowerupType): void {
+    if (type === 'shield') {
+      this.shielded = true;
+    } else {
+      this.weapon = type;
+      this.weaponLeft = WEAPON_SECONDS;
+      this.reload = 0;
+    }
+  }
+
   private returnShip (): void {
     if (this.jumping) {
       this.jumping = false;
       this.placeShip({ x: this.random() * WIDTH, y: this.random() * HEIGHT });
       if (this.random() < JUMP_RISK) {
-        this.loseShip();
+        this.hitShip();
       }
       return;
     }
@@ -190,8 +272,20 @@ export class Game {
     this.ship = { x, y, vx: 0, vy: 0, angle: 0, thrusting: false };
   }
 
+  /** A shield takes the hit, if there is one */
+  private hitShip (): void {
+    if (this.ship !== undefined && this.shielded) {
+      this.shielded = false;
+      this.safe = SAFE_SECONDS;
+      this.events.push({ type: 'shield', x: this.ship.x, y: this.ship.y });
+    } else {
+      this.loseShip();
+    }
+  }
+
   private loseShip (): void {
     if (this.ship !== undefined) {
+      this.weapon = 'gun';
       this.events.push({ type: 'ship', x: this.ship.x, y: this.ship.y });
       this.ship = undefined;
       this.ships--;
@@ -199,15 +293,16 @@ export class Game {
     }
   }
 
-  private countShots (from: Shot['from']): number {
-    return this.shots.filter((shot) => shot.from === from).length;
+  private countVolleys (from: Shot['from']): number {
+    return new Set(this.shots.filter((shot) => shot.from === from).map(({ volley }) => volley)).size;
   }
 
   /** A shot leaves from the edge of whatever fired it, and keeps that one's own movement */
-  private shoot (from: Shot['from'], { x, y, vx, vy }: Body, angle: number, radius: number): void {
+  private shoot (from: Shot['from'], weapon: Weapon, { x, y, vx, vy }: Body, angle: number, radius: number): void {
     const start = vector(angle, radius);
-    const speed = vector(angle, SHOT_SPEED);
-    this.shots.push({ from, x: x + start.x, y: y + start.y, vx: vx + speed.x, vy: vy + speed.y, life: SHOT_SECONDS });
+    const { speed, life } = WEAPONS[weapon];
+    const push = vector(angle, speed);
+    this.shots.push({ from, weapon, volley: this.volleys, passed: [], x: x + start.x, y: y + start.y, vx: vx + push.x, vy: vy + push.y, life });
   }
 
   /** It crosses once, from one side to the other, weaving up and down */
@@ -234,11 +329,12 @@ export class Game {
       saucer.vy = (Math.floor(this.random() * 3) - 1) * Math.abs(saucer.vx);
     }
     saucer.reload -= dt;
-    if (saucer.reload <= 0 && this.ship !== undefined && this.countShots('saucer') < SAUCER_SHOTS) {
+    if (saucer.reload <= 0 && this.ship !== undefined && this.countVolleys('saucer') < SAUCER_SHOTS) {
       saucer.reload = SAUCER_RELOAD;
       const miss = (this.random() * 2 - 1) * WORST_AIM * (1 - this.progress);
       const angle = saucer.size === 'small' ? angleOf(between(saucer, this.ship)) + miss : this.random() * Math.PI * 2;
-      this.shoot('saucer', { ...saucer, vx: 0, vy: 0 }, angle, SAUCERS[saucer.size].radius);
+      this.volleys++;
+      this.shoot('saucer', 'gun', { ...saucer, vx: 0, vy: 0 }, angle, SAUCERS[saucer.size].radius);
       this.events.push({ type: 'saucerFire' });
     }
   }
@@ -271,18 +367,20 @@ export class Game {
   private hitWithShots (): void {
     this.shots = this.shots.filter((shot) => {
       const byPlayer = shot.from === 'ship';
-      const rock = this.rocks.find((rock) => distance(shot, rock) < ROCKS[rock.size].radius + SHOT_RADIUS);
+      const { damage, pierces } = WEAPONS[shot.weapon];
+      const rock = this.rocks.find((rock) => distance(shot, rock) < ROCKS[rock.size].radius + SHOT_RADIUS && !shot.passed.includes(rock));
       if (rock !== undefined) {
-        this.breakRock(rock, byPlayer);
-        return false;
+        // It leaves the pieces alone, or one laser would turn a large rock to dust
+        shot.passed.push(rock, ...this.hitRock(rock, damage, byPlayer));
+        return pierces;
       }
       const { saucer, ship } = this;
       if (byPlayer && saucer !== undefined && distance(shot, saucer) < SAUCERS[saucer.size].radius + SHOT_RADIUS) {
         this.breakSaucer(true);
-        return false;
+        return pierces;
       }
-      if (!byPlayer && ship !== undefined && distance(shot, ship) < SHIP_RADIUS + SHOT_RADIUS) {
-        this.loseShip();
+      if (!byPlayer && ship !== undefined && this.safe === 0 && distance(shot, ship) < SHIP_RADIUS + SHOT_RADIUS) {
+        this.hitShip();
         return false;
       }
       return true;
@@ -292,13 +390,13 @@ export class Game {
   /** Whatever runs into something else is destroyed along with it */
   private crash (): void {
     const { ship, saucer } = this;
-    if (ship !== undefined) {
+    if (ship !== undefined && this.safe === 0) {
       const rock = this.rocks.find((rock) => distance(ship, rock) < ROCKS[rock.size].radius + SHIP_RADIUS);
       if (rock !== undefined) {
-        this.loseShip();
+        this.hitShip();
         this.breakRock(rock, true);
       } else if (saucer !== undefined && distance(ship, saucer) < SAUCERS[saucer.size].radius + SHIP_RADIUS) {
-        this.loseShip();
+        this.hitShip();
         this.breakSaucer(true);
         return;
       }
@@ -312,16 +410,26 @@ export class Game {
     }
   }
 
-  private breakRock (rock: Rock, scores: boolean): void {
+  /** Returns the pieces, if it broke */
+  private hitRock (rock: Rock, damage: number, scores: boolean): Rock[] {
+    rock.hits -= damage;
+    if (rock.hits > 0) {
+      this.events.push({ type: 'dent', x: rock.x, y: rock.y });
+      return [];
+    }
+    return this.breakRock(rock, scores);
+  }
+
+  private breakRock (rock: Rock, scores: boolean): Rock[] {
     const { points, splits } = ROCKS[rock.size];
     this.rocks = this.rocks.filter((other) => other !== rock);
     this.events.push({ type: 'rock', size: rock.size, x: rock.x, y: rock.y });
-    if (splits !== undefined) {
-      this.rocks.push(this.makeRock(splits, rock, rock), this.makeRock(splits, rock, rock));
-    }
+    const pieces = splits === undefined ? [] : [this.makeRock(splits, rock, rock), this.makeRock(splits, rock, rock)];
+    this.rocks.push(...pieces);
     if (scores) {
-      this.addPoints(points);
+      this.addPoints(points * (rock.iron ? IRON_WORTH : 1));
     }
+    return pieces;
   }
 
   private breakSaucer (scores: boolean): void {
@@ -331,7 +439,21 @@ export class Game {
       this.removeSaucer();
       if (scores) {
         this.addPoints(SAUCERS[saucer.size].points);
+        this.dropPowerups(saucer);
       }
+    }
+  }
+
+  /** Small saucers are harder to hit, so they leave two to choose from */
+  private dropPowerups ({ size, x, y }: Saucer): void {
+    const types: PowerupType[] = ['machine', 'spread', 'laser'];
+    if (!this.shielded) {
+      types.push('shield');
+    }
+    for (let i = 0; i < (size === 'small' ? 2 : 1); i++) {
+      const [type] = types.splice(Math.floor(this.random() * types.length), 1);
+      const { x: vx, y: vy } = vector(this.random() * Math.PI * 2, DROP_SPEED);
+      this.drops.push({ type, x, y, vx, vy, life: DROP_SECONDS });
     }
   }
 
@@ -346,14 +468,15 @@ export class Game {
   }
 
   /** A piece of a broken rock goes roughly the way that one was going */
-  private makeRock (size: RockSize, { x, y }: Point, parent?: Body): Rock {
+  private makeRock (size: RockSize, { x, y }: Point, parent?: Body, iron = false): Rock {
     const { slowest, fastest } = ROCKS[size];
     const speed = slowest + this.random() * (fastest - slowest);
     const push = vector(this.random() * Math.PI * 2, speed);
     const way = angleOf({ x: push.x + (parent?.vx ?? 0), y: push.y + (parent?.vy ?? 0) });
     const { x: vx, y: vy } = vector(way, speed);
     return {
-      size, x, y, vx, vy,
+      size, x, y, vx, vy, iron,
+      hits: iron ? IRON_HITS : 1,
       shape: Math.floor(this.random() * ROCK_SHAPES),
       angle: this.random() * Math.PI * 2,
       spin: (this.random() * 2 - 1) * 0.8
@@ -385,7 +508,8 @@ export class Game {
     this.waveWait = WAVE_SECONDS;
     this.beatWait = SLOW_BEAT;
     this.saucerWait = Math.max(4, 12 - this.wave) + this.random() * 5;
-    this.rocks = Array.from({ length: count }, () => this.makeRock('large', this.findEdge()));
+    const iron = Math.min(MAX_IRON, Math.max(0, Math.floor((this.wave - FIRST_IRON) / 2) + 1));
+    this.rocks = Array.from({ length: count }, (_, i) => this.makeRock('large', this.findEdge(), undefined, i < iron));
   }
 
   /** Somewhere along the edges, and away from the ship */

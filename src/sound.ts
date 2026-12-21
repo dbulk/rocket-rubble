@@ -6,7 +6,14 @@ const CRUNCH_VOLUME = 0.5;
 
 // Slides from the pitch to the end
 const tones = {
-  fire: { pitch: 880, end: 220, seconds: 0.12 },
+  gun: { pitch: 880, end: 220, seconds: 0.12 },
+  machine: { pitch: 700, end: 260, seconds: 0.06 },
+  spread: { pitch: 520, end: 130, seconds: 0.16 },
+  laser: { pitch: 1900, end: 300, seconds: 0.25 },
+  expire: { pitch: 440, end: 220, seconds: 0.2 },
+  pickup: { pitch: 520, end: 1040, seconds: 0.18 },
+  dent: { pitch: 1500, end: 1250, seconds: 0.07 },
+  shield: { pitch: 300, end: 90, seconds: 0.35 },
   saucerFire: { pitch: 620, end: 310, seconds: 0.12 },
   jump: { pitch: 200, end: 1400, seconds: 0.3 },
   extra: { pitch: 880, end: 1320, seconds: 0.4 },
@@ -56,7 +63,7 @@ export class Sound {
     } else if (event.type === 'saucer' || event.type === 'ship') {
       this.crunch(context, crunches[event.type], volume);
     } else {
-      const { pitch, end, seconds } = tones[event.type === 'beat' ? (event.high ? 'high' : 'low') : event.type];
+      const { pitch, end, seconds } = tones[event.type === 'beat' ? (event.high ? 'high' : 'low') : event.type === 'fire' ? event.weapon : event.type];
       const oscillator = new OscillatorNode(context, { type: 'square', frequency: pitch });
       const gain = new GainNode(context, { gain: VOLUME * volume });
       oscillator.connect(gain).connect(context.destination);

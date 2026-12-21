@@ -5,7 +5,7 @@ import { Sound } from './sound.ts';
 import { load, save } from './storage.ts';
 import styles from './styles.ts';
 
-const TITLE = 'Game Template';
+const TITLE = 'Rocket Rubble';
 
 const formatTime = (seconds: number): string => `${seconds.toFixed(1)} s`;
 
@@ -177,4 +177,4 @@ class GameElement extends HTMLElement {
   }
 }
 
-customElements.define('template-game', GameElement);
+customElements.define('rocket-rubble', GameElement);

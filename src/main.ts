@@ -13,7 +13,9 @@ const TITLE = 'Rocket Rubble';
 const HELP = `Turn: ←/→ or A/D
 Thrust: ↑ or W
 Fire: Space
-Hyperspace: ↓ or S, if you dare`;
+Hyperspace: ↓ or S, if you dare
+
+Shoot saucers for powerups.`;
 
 const DIALOG_DELAY = 400; // ms before its buttons work, as a key may have been meant for the rocket
 
@@ -111,8 +113,11 @@ class GameElement extends HTMLElement {
     if (event.key === 'p' || event.key === 'P' || event.key === 'Escape') {
       event.preventDefault(); // or the same Escape closes the dialog it opens
       this.pause();
-    } else if (once !== undefined && !(event.code === 'Space' && onButton(event))) {
+    } else if (event.code === 'Space' && onButton(event)) {
+      return; // it presses the button
+    } else if (once !== undefined) {
       event.preventDefault(); // no scrolling
+      this.keys.press(event.code);
       if (!event.repeat) {
         this.game[once]();
       }
@@ -148,9 +153,7 @@ class GameElement extends HTMLElement {
     const { game } = this;
     for (const event of game.step(dt, this.keys.controls)) {
       this.sound.play(event);
-      if (!reducedMotion()) {
-        this.effects.react(event);
-      }
+      this.effects.react(event, reducedMotion());
     }
     if (game.over) {
       this.showResult();

@@ -4,24 +4,25 @@ import type { Controls } from './game.ts';
 const LEFT_KEYS = ['ArrowLeft', 'KeyA'];
 const RIGHT_KEYS = ['ArrowRight', 'KeyD'];
 const THRUST_KEYS = ['ArrowUp', 'KeyW'];
+const FIRE_KEYS = ['Space'];
 const JUMP_KEYS = ['ArrowDown', 'KeyS'];
 
 /** What a key does once each time it's pressed, however long it's held */
 export function action (code: string): 'fire' | 'jump' | undefined {
-  return code === 'Space' ? 'fire' : JUMP_KEYS.includes(code) ? 'jump' : undefined;
+  return FIRE_KEYS.includes(code) ? 'fire' : JUMP_KEYS.includes(code) ? 'jump' : undefined;
 }
 
-/** The keys that steer for as long as they're held */
+/** The keys that work for as long as they're held */
 export class Keys {
   private readonly held = new Set<string>();
 
-  /** Returns whether it's a key that steers */
+  /** Returns whether it's one of them */
   press (code: string): boolean {
-    const steers = [LEFT_KEYS, RIGHT_KEYS, THRUST_KEYS].some((keys) => keys.includes(code));
-    if (steers) {
+    const known = [LEFT_KEYS, RIGHT_KEYS, THRUST_KEYS, FIRE_KEYS].some((keys) => keys.includes(code));
+    if (known) {
       this.held.add(code);
     }
-    return steers;
+    return known;
   }
 
   release (code: string): void { this.held.delete(code); }
@@ -31,7 +32,8 @@ export class Keys {
     const isHeld = (code: string): boolean => this.held.has(code);
     return {
       turn: Number(RIGHT_KEYS.some(isHeld)) - Number(LEFT_KEYS.some(isHeld)),
-      thrust: THRUST_KEYS.some(isHeld)
+      thrust: THRUST_KEYS.some(isHeld),
+      fire: FIRE_KEYS.some(isHeld)
     };
   }
 }

@@ -1,3 +1,4 @@
+import { makeCanvas } from './canvas.ts';
 import flame from './assets/flame.png';
 import rock1 from './assets/rock1.png';
 import rock2 from './assets/rock2.png';
@@ -31,3 +32,25 @@ export const loadSprites = () => ({
   ],
   saucer: load(saucer)
 });
+
+/** The same rock in steel blue with a pale rim, so that it stands out by more than its color */
+export function drawIron (image: HTMLImageElement, radius: number): HTMLCanvasElement {
+  const { canvas, context } = makeCanvas(SPRITE_SIZE, SPRITE_SIZE);
+  if (image.naturalWidth === 0) {
+    return canvas; // it never loaded
+  }
+  const middle = SPRITE_SIZE / 2;
+  context.drawImage(image, 0, 0, SPRITE_SIZE, SPRITE_SIZE);
+  context.globalCompositeOperation = 'color';
+  context.fillStyle = '#5f8fc0';
+  context.fillRect(0, 0, SPRITE_SIZE, SPRITE_SIZE);
+  context.globalCompositeOperation = 'destination-in';
+  context.drawImage(image, 0, 0, SPRITE_SIZE, SPRITE_SIZE);
+  context.globalCompositeOperation = 'source-over';
+  context.beginPath();
+  context.arc(middle, middle, radius - 6, 0, Math.PI * 2);
+  context.strokeStyle = '#cfe4f7';
+  context.lineWidth = 9;
+  context.stroke();
+  return canvas;
+}

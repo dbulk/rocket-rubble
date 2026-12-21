@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EXTRA_SHIP, Game, IRON_HITS, ROCKS, SHIPS, type Controls, type GameEvent, type Rock, type RockSize, type Saucer, type Ship } from '../src/game.ts';
 import { seeded } from '../src/random.ts';
-import { HEIGHT, WIDTH, distance } from '../src/space.ts';
+import { FIELD, distance, shapeField } from '../src/space.ts';
 import { WEAPONS, WEAPON_SECONDS } from '../src/weapons.ts';
 
+const { width: WIDTH, height: HEIGHT } = FIELD;
 const DT = 1 / 240;
 const IDLE: Controls = { turn: 0, thrust: false, fire: false };
 
@@ -55,7 +56,7 @@ test('things leave at one edge and come back at the other', () => {
   run(game, 0.05);
   assert.ok(game.ship.x < 20);
   assert.ok(game.ship.y > HEIGHT - 20);
-  assert.equal(distance({ x: 5, y: 300 }, { x: WIDTH - 5, y: 300 }), 10);
+  assert.equal(distance({ x: 5, y: 300 }, { x: WIDTH - 5, y: 300 }, FIELD), 10);
 });
 
 test('only so many shots at once, until they run out', () => {
@@ -127,7 +128,7 @@ test('each wave has more rocks, up to a point, and none start on the ship', () =
     while (game.rocks.length === 0) {
       game.step(DT, IDLE);
     }
-    assert.ok(game.rocks.every((rock) => distance(rock, game.ship as Ship) > 150));
+    assert.ok(game.rocks.every((rock) => distance(rock, game.ship as Ship, FIELD) > 150));
     counts.push(game.rocks.length);
   }
   assert.deepEqual(counts, [4, 6, 8, 10, 11, 11]);
@@ -259,4 +260,22 @@ test('iron rocks come from wave 3', () => {
     }
   }
   assert.deepEqual(counts, [0, 0, 1, 1, 2]);
+});
+
+test('another shape of field has the same area, and everything keeps its place in it', () => {
+  const tall = shapeField(0.5);
+  assert.ok(Math.abs(tall.width / tall.height - 0.5) < 1e-9);
+  assert.ok(Math.abs(tall.width * tall.height - WIDTH * HEIGHT) < 1e-6);
+  assert.ok(shapeField(0.01).width > 400);
+
+  const game = quiet();
+  game.rocks = [rock('small', WIDTH, HEIGHT / 4)];
+  run(game, 0.1);
+  game.resize(tall);
+  assert.ok(distance(game.ship, { x: tall.width / 2, y: tall.height / 2 }, tall) < 1e-6);
+  assert.ok(Math.abs(game.rocks[0].y - tall.height / 4) < 1e-6);
+  assert.ok(game.safe > 0);
+  Object.assign(game.ship, { y: tall.height - 1, vy: 200 });
+  run(game, 0.05);
+  assert.ok(game.ship.y < 20);
 });

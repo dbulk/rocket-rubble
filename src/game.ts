@@ -1,5 +1,5 @@
 import type { Random } from './random.ts';
-import { HEIGHT, WIDTH, angleOf, between, distance, drift, vector, type Body, type Point } from './space.ts';
+import { FIELD, angleOf, between, distance, drift, vector, type Body, type Field, type Point } from './space.ts';
 import { WEAPONS, WEAPON_SECONDS, type PowerupType, type Weapon } from './weapons.ts';
 
 export const SHIPS = 3;
@@ -113,6 +113,7 @@ export class Game {
   safe = 0;
   private reload = 0;
   private volleys = 0; // fired so far
+  field: Field;
   private readonly random: Random;
   private events: GameEvent[] = [];
   private jumping = false;
@@ -123,10 +124,29 @@ export class Game {
   private beatWait = SLOW_BEAT;
   private beatHigh = false;
 
-  constructor (random: Random) {
+  constructor (random: Random, field = FIELD) {
     this.random = random;
-    this.placeShip({ x: WIDTH / 2, y: HEIGHT / 2 });
+    this.field = field;
+    this.placeShip({ x: this.field.width / 2, y: this.field.height / 2 });
     this.startWave();
+  }
+
+  /** Stretches everything's place to match, as when a phone is turned. That can put a rock on the ship, so it's safe for a moment. */
+  resize (field: Field): void {
+    const { width, height } = this.field;
+    if (field.width === width && field.height === height) {
+      return;
+    }
+    for (const body of [...this.rocks, ...this.shots, ...this.drops, this.saucer, this.ship]) {
+      if (body !== undefined) {
+        body.x *= field.width / width;
+        body.y *= field.height / height;
+      }
+    }
+    this.field = field;
+    if (this.waveTime > 0) {
+      this.safe = Math.max(this.safe, SAFE_SECONDS);
+    }
   }
 
   /** A moment after the last ship is lost, so that its end is seen */
@@ -165,12 +185,12 @@ export class Game {
       this.moveShip(dt, controls);
       this.runWeapon(dt, controls);
       for (const rock of this.rocks) {
-        drift(rock, dt);
+        drift(rock, dt, this.field);
         rock.angle += rock.spin * dt;
       }
       this.moveSaucer(dt);
       for (const shot of this.shots) {
-        drift(shot, dt);
+        drift(shot, dt, this.field);
         shot.life -= dt;
       }
       this.shots = this.shots.filter(({ life }) => life > 0);
@@ -203,7 +223,7 @@ export class Game {
     const slowing = Math.min(Math.exp(-DRAG * dt), MAX_SPEED / Math.hypot(ship.vx, ship.vy));
     ship.vx *= slowing;
     ship.vy *= slowing;
-    drift(ship, dt);
+    drift(ship, dt, this.field);
   }
 
   /** Nothing runs out while there's no ship to use it */
@@ -227,9 +247,9 @@ export class Game {
 
   private moveDrops (dt: number): void {
     this.drops = this.drops.filter((drop) => {
-      drift(drop, dt);
+      drift(drop, dt, this.field);
       drop.life -= dt;
-      if (this.ship === undefined || distance(drop, this.ship) > SHIP_RADIUS + DROP_RADIUS) {
+      if (this.ship === undefined || distance(drop, this.ship, this.field) > SHIP_RADIUS + DROP_RADIUS) {
         return drop.life > 0;
       }
       this.take(drop.type);
@@ -251,19 +271,19 @@ export class Game {
   private returnShip (): void {
     if (this.jumping) {
       this.jumping = false;
-      this.placeShip({ x: this.random() * WIDTH, y: this.random() * HEIGHT });
+      this.placeShip({ x: this.random() * this.field.width, y: this.random() * this.field.height });
       if (this.random() < JUMP_RISK) {
         this.hitShip();
       }
       return;
     }
-    const middle = { x: WIDTH / 2, y: HEIGHT / 2 };
+    const middle = { x: this.field.width / 2, y: this.field.height / 2 };
     const threats = [
       ...this.rocks,
       ...this.shots.filter(({ from }) => from === 'saucer'),
       ...(this.saucer === undefined ? [] : [this.saucer])
     ];
-    if (this.ships > 0 && threats.every((threat) => distance(threat, middle) > CLEARING)) {
+    if (this.ships > 0 && threats.every((threat) => distance(threat, middle, this.field) > CLEARING)) {
       this.placeShip(middle);
     }
   }
@@ -318,11 +338,11 @@ export class Game {
       return;
     }
     const nextX = saucer.x + saucer.vx * dt;
-    if (nextX < 0 || nextX >= WIDTH) {
+    if (nextX < 0 || nextX >= this.field.width) {
       this.removeSaucer();
       return;
     }
-    drift(saucer, dt);
+    drift(saucer, dt, this.field);
     saucer.turn -= dt;
     if (saucer.turn <= 0) {
       saucer.turn = SAUCER_TURN;
@@ -332,7 +352,7 @@ export class Game {
     if (saucer.reload <= 0 && this.ship !== undefined && this.countVolleys('saucer') < SAUCER_SHOTS) {
       saucer.reload = SAUCER_RELOAD;
       const miss = (this.random() * 2 - 1) * WORST_AIM * (1 - this.progress);
-      const angle = saucer.size === 'small' ? angleOf(between(saucer, this.ship)) + miss : this.random() * Math.PI * 2;
+      const angle = saucer.size === 'small' ? angleOf(between(saucer, this.ship, this.field)) + miss : this.random() * Math.PI * 2;
       this.volleys++;
       this.shoot('saucer', 'gun', { ...saucer, vx: 0, vy: 0 }, angle, SAUCERS[saucer.size].radius);
       this.events.push({ type: 'saucerFire' });
@@ -350,8 +370,8 @@ export class Game {
     const { speed } = SAUCERS[size];
     this.saucer = {
       size,
-      x: right ? 0 : WIDTH - 1,
-      y: (0.1 + this.random() * 0.8) * HEIGHT,
+      x: right ? 0 : this.field.width - 1,
+      y: (0.1 + this.random() * 0.8) * this.field.height,
       vx: right ? speed : -speed,
       vy: 0,
       reload: SAUCER_RELOAD,
@@ -368,18 +388,18 @@ export class Game {
     this.shots = this.shots.filter((shot) => {
       const byPlayer = shot.from === 'ship';
       const { damage, pierces } = WEAPONS[shot.weapon];
-      const rock = this.rocks.find((rock) => distance(shot, rock) < ROCKS[rock.size].radius + SHOT_RADIUS && !shot.passed.includes(rock));
+      const rock = this.rocks.find((rock) => distance(shot, rock, this.field) < ROCKS[rock.size].radius + SHOT_RADIUS && !shot.passed.includes(rock));
       if (rock !== undefined) {
         // It leaves the pieces alone, or one laser would turn a large rock to dust
         shot.passed.push(rock, ...this.hitRock(rock, damage, byPlayer));
         return pierces;
       }
       const { saucer, ship } = this;
-      if (byPlayer && saucer !== undefined && distance(shot, saucer) < SAUCERS[saucer.size].radius + SHOT_RADIUS) {
+      if (byPlayer && saucer !== undefined && distance(shot, saucer, this.field) < SAUCERS[saucer.size].radius + SHOT_RADIUS) {
         this.breakSaucer(true);
         return pierces;
       }
-      if (!byPlayer && ship !== undefined && this.safe === 0 && distance(shot, ship) < SHIP_RADIUS + SHOT_RADIUS) {
+      if (!byPlayer && ship !== undefined && this.safe === 0 && distance(shot, ship, this.field) < SHIP_RADIUS + SHOT_RADIUS) {
         this.hitShip();
         return false;
       }
@@ -391,18 +411,18 @@ export class Game {
   private crash (): void {
     const { ship, saucer } = this;
     if (ship !== undefined && this.safe === 0) {
-      const rock = this.rocks.find((rock) => distance(ship, rock) < ROCKS[rock.size].radius + SHIP_RADIUS);
+      const rock = this.rocks.find((rock) => distance(ship, rock, this.field) < ROCKS[rock.size].radius + SHIP_RADIUS);
       if (rock !== undefined) {
         this.hitShip();
         this.breakRock(rock, true);
-      } else if (saucer !== undefined && distance(ship, saucer) < SAUCERS[saucer.size].radius + SHIP_RADIUS) {
+      } else if (saucer !== undefined && distance(ship, saucer, this.field) < SAUCERS[saucer.size].radius + SHIP_RADIUS) {
         this.hitShip();
         this.breakSaucer(true);
         return;
       }
     }
     if (saucer !== undefined) {
-      const rock = this.rocks.find((rock) => distance(saucer, rock) < ROCKS[rock.size].radius + SAUCERS[saucer.size].radius);
+      const rock = this.rocks.find((rock) => distance(saucer, rock, this.field) < ROCKS[rock.size].radius + SAUCERS[saucer.size].radius);
       if (rock !== undefined) {
         this.breakRock(rock, false);
         this.breakSaucer(false);
@@ -517,8 +537,8 @@ export class Game {
     let place = { x: 0, y: 0 };
     for (let tries = 0; tries < 50; tries++) {
       const along = this.random();
-      place = this.random() < 0.5 ? { x: along * WIDTH, y: 0 } : { x: 0, y: along * HEIGHT };
-      if (this.ship === undefined || distance(place, this.ship) > ROCK_CLEARANCE) {
+      place = this.random() < 0.5 ? { x: along * this.field.width, y: 0 } : { x: 0, y: along * this.field.height };
+      if (this.ship === undefined || distance(place, this.ship, this.field) > ROCK_CLEARANCE) {
         break;
       }
     }

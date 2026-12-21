@@ -1,8 +1,6 @@
 # Rocket Rubble
 
-Blast drifting rocks to rubble from a little rocket. Big rocks split in two, twice, and saucers come looking for you. Shoot them first for powerups. Played with a keyboard.
-
-Still being made: there are no touch controls yet.
+Blast drifting rocks to rubble from a little rocket. Big rocks split in two, twice, and saucers come looking for you. Shoot them first for powerups. Keyboard or touch.
 
 ![Rocket Rubble](screenshot.webp)
 
@@ -26,6 +24,8 @@ It fills the box it's given, so give it a height. The `index.html` in the folder
 | Fire | Space, held for the machine gun |
 | Hyperspace | ↓ or S |
 | Pause | P or Escape |
+
+On a touchscreen there are buttons instead. There, or when your page calls `requestFullscreen()` on the element, the game takes the shape of its box and fills it.
 
 ### Sound
 

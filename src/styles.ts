@@ -80,4 +80,27 @@ dialog p { margin: 0 0 18px; line-height: 1.5; white-space: pre-line; }
   -webkit-user-select: none;
 }
 .playing canvas { cursor: none; }
+
+/* On a touchscreen or in fullscreen the game fills the box, under the header and any buttons for the thumbs */
+.pad { display: none; }
+.fill { position: absolute; inset: 0; width: auto; padding: 0; background: #0d1020; color: #f1efe9; }
+.fill canvas { position: absolute; inset: 0; height: 100%; margin: 0; border-radius: 0; object-fit: contain; touch-action: none; }
+.fill header { position: relative; z-index: 1; padding: 8px 12px 0; }
+.fill button { background: rgb(120 135 175 / .35); color: #f1efe9; }
+.touch .pad {
+  position: absolute;
+  bottom: 12px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: min(200px, 50% - 16px);
+  touch-action: none;
+}
+.touch .turn { left: 12px; }
+.touch .act { right: 12px; }
+.pad button { height: 78px; padding: 0; touch-action: none; -webkit-touch-callout: none; }
+.pad .arrowdown { grid-column: 1 / -1; height: 44px; }
+.touch .space { background: rgb(47 111 189 / .6); }
+.pad button:active { filter: brightness(1.4); }
+.turn button { font-size: 26px; }
 `;

@@ -37,3 +37,40 @@ export class Keys {
     };
   }
 }
+
+/** Which on-screen button each finger holds, by the key it stands for */
+export class Touches {
+  private readonly fingers = new Map<number, string>();
+  private readonly press: (code: string) => void;
+  private readonly release: (code: string) => void;
+
+  constructor (press: (code: string) => void, release: (code: string) => void) {
+    this.press = press;
+    this.release = release;
+  }
+
+  down (finger: number, code: string): void {
+    this.up(finger);
+    this.fingers.set(finger, code);
+    this.press(code);
+  }
+
+  /** A thumb can slide between the buttons for turning. The others have to be tapped, so none goes off by accident. */
+  move (finger: number, code: string | undefined): void {
+    const held = this.fingers.get(finger);
+    const turns = (key: string | undefined): boolean => key !== undefined && (LEFT_KEYS.includes(key) || RIGHT_KEYS.includes(key));
+    if (code !== undefined && code !== held && turns(held) && turns(code)) {
+      this.down(finger, code);
+    }
+  }
+
+  up (finger: number): void {
+    const code = this.fingers.get(finger);
+    this.fingers.delete(finger);
+    if (code !== undefined && ![...this.fingers.values()].includes(code)) { // another finger may be on it
+      this.release(code);
+    }
+  }
+
+  clear (): void { this.fingers.clear(); }
+}

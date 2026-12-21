@@ -1,6 +1,6 @@
 import { ROCKS, type GameEvent } from './game.ts';
 import type { Random } from './random.ts';
-import { drift, vector, type Body } from './space.ts';
+import { drift, vector, type Body, type Field } from './space.ts';
 import { POWERUPS } from './weapons.ts';
 
 const CALLOUT_SECONDS = 1.3;
@@ -42,7 +42,7 @@ export class Effects {
     }
   }
 
-  step (dt: number): void {
+  step (dt: number, field: Field): void {
     if (this.callout !== undefined) {
       this.callout.age += dt / CALLOUT_SECONDS;
       if (this.callout.age >= 1) {
@@ -50,7 +50,7 @@ export class Effects {
       }
     }
     for (const spark of this.sparks) {
-      drift(spark, dt);
+      drift(spark, dt, field);
       spark.age += dt / spark.life;
     }
     this.sparks = this.sparks.filter(({ age }) => age < 1);

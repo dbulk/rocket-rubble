@@ -1,7 +1,7 @@
 {
-  "name": "game-template",
+  "name": "rocket-rubble",
   "version": "0.0.0",
-  "description": "Tap 1 to 9 in order, as fast as you can",
+  "description": "Blast drifting rocks to rubble from a little rocket",
   "scripts": {
     "start": "vite",
     "typecheck": "tsc --noEmit",

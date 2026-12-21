@@ -1,8 +1,8 @@
 # Rocket Rubble
 
-Blast drifting rocks to rubble from a little rocket.
+Blast drifting rocks to rubble from a little rocket. Big rocks split in two, twice, and saucers come looking for you. Played with a keyboard.
 
-Not made yet: for now it is the placeholder from the template, tapping 1 to 9 in order.
+Still being made: there are no touch controls yet.
 
 ![Rocket Rubble](screenshot.webp)
 
@@ -15,7 +15,17 @@ Unzip the [latest release](https://github.com/dbulk/rocket-rubble/releases/lates
 <rocket-rubble style="height: 700px"></rocket-rubble>
 ```
 
-It fills the box it's given, so give it a height. The `index.html` in the folder plays it on a page of its own. The best time and sound setting are kept in `localStorage`, under keys starting with `rocket-rubble:`.
+It fills the box it's given, so give it a height. The `index.html` in the folder plays it on a page of its own. The best score and sound setting are kept in `localStorage`, under keys starting with `rocket-rubble:`.
+
+### Keys
+
+| | |
+|---|---|
+| Turn | ← → or A D |
+| Thrust | ↑ or W |
+| Fire | Space |
+| Hyperspace | ↓ or S |
+| Pause | P or Escape |
 
 ### Sound
 

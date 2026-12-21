@@ -1,0 +1,37 @@
+import type { Controls } from './game.ts';
+
+// By position on the keyboard, so that WASD works on any layout
+const LEFT_KEYS = ['ArrowLeft', 'KeyA'];
+const RIGHT_KEYS = ['ArrowRight', 'KeyD'];
+const THRUST_KEYS = ['ArrowUp', 'KeyW'];
+const JUMP_KEYS = ['ArrowDown', 'KeyS'];
+
+/** What a key does once each time it's pressed, however long it's held */
+export function action (code: string): 'fire' | 'jump' | undefined {
+  return code === 'Space' ? 'fire' : JUMP_KEYS.includes(code) ? 'jump' : undefined;
+}
+
+/** The keys that steer for as long as they're held */
+export class Keys {
+  private readonly held = new Set<string>();
+
+  /** Returns whether it's a key that steers */
+  press (code: string): boolean {
+    const steers = [LEFT_KEYS, RIGHT_KEYS, THRUST_KEYS].some((keys) => keys.includes(code));
+    if (steers) {
+      this.held.add(code);
+    }
+    return steers;
+  }
+
+  release (code: string): void { this.held.delete(code); }
+  releaseAll (): void { this.held.clear(); }
+
+  get controls (): Controls {
+    const isHeld = (code: string): boolean => this.held.has(code);
+    return {
+      turn: Number(RIGHT_KEYS.some(isHeld)) - Number(LEFT_KEYS.some(isHeld)),
+      thrust: THRUST_KEYS.some(isHeld)
+    };
+  }
+}

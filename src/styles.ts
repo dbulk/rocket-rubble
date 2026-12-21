@@ -28,7 +28,7 @@ export default `
 [hidden] { display: none !important; }
 
 /* As wide as its height leaves room for */
-.page { width: min(100%, max(200px, 100cqh - 100px), 560px); margin: 0 auto; padding: 10px; }
+.page { width: min(100%, max(200px, (100cqh - 72px) * 4 / 3), 960px); margin: 0 auto; padding: 10px; }
 header { display: flex; align-items: center; gap: 8px; }
 h1 { flex: 1; margin: 0; font-size: 22px; }
 
@@ -71,8 +71,13 @@ h2 { margin: 4px 0 8px; font-size: 20px; }
 dialog p { margin: 0 0 18px; line-height: 1.5; white-space: pre-line; }
 
 /* This game */
-.time { margin: 8px 0; font-variant-numeric: tabular-nums; }
-.board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.board button { aspect-ratio: 1; padding: 0; font-size: 32px; }
-.covered button { color: transparent; }
+.page canvas {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  border-radius: 6px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.playing canvas { cursor: none; }
 `;

@@ -1,13 +1,28 @@
 import { el, reducedMotion } from './dom.ts';
-import { COUNT, Game } from './game.ts';
+import { Effects } from './effects.ts';
+import { Game } from './game.ts';
+import { Keys, action } from './input.ts';
+import { Loop } from './loop.ts';
 import { seeded } from './random.ts';
+import { Renderer } from './renderer.ts';
 import { Sound } from './sound.ts';
 import { load, save } from './storage.ts';
 import styles from './styles.ts';
 
 const TITLE = 'Rocket Rubble';
+const HELP = `Turn: ←/→ or A/D
+Thrust: ↑ or W
+Fire: Space
+Hyperspace: ↓ or S, if you dare`;
 
-const formatTime = (seconds: number): string => `${seconds.toFixed(1)} s`;
+const DIALOG_DELAY = 400; // ms before its buttons work, as a key may have been meant for the rocket
+
+const onButton = (event: Event): boolean => event.composedPath()[0] instanceof HTMLButtonElement;
+
+function loadBest (): number {
+  const best = load('best');
+  return typeof best === 'number' ? best : 0;
+}
 
 class GameElement extends HTMLElement {
   static readonly observedAttributes = ['effects-volume'];
@@ -15,41 +30,52 @@ class GameElement extends HTMLElement {
   readonly channels = ['effects'] as const;
 
   private game = new Game(seeded(Date.now()));
-  private playing = false;
-  private lastFrame = 0;
+  private best = loadBest();
+  private time = 0; // played, in seconds
+  private dialogOpened = 0;
+  private readonly loop = new Loop(
+    (dt) => { this.step(dt); },
+    (elapsed) => { this.time += elapsed; this.effects.step(elapsed); this.draw(); }
+  );
 
+  private readonly effects = new Effects(Math.random);
+  private readonly keys = new Keys();
+  private readonly renderer = new Renderer();
   private readonly sound = new Sound();
   private readonly soundButton = this.button('', () => { this.sound.toggle(); this.showSound(); });
   private readonly pauseButton = this.button('Pause', () => { this.pause(); });
-  private readonly time = el('p', { className: 'time' });
-  private readonly board = el('div', { className: 'board' });
   private readonly page = el('div', { className: 'page' },
     el('header', {}, el('h1', {}, TITLE), this.soundButton, this.pauseButton),
-    this.time,
-    this.board
+    this.renderer.canvas
   );
 
   private readonly dialog = el('dialog');
 
   constructor () {
     super();
+    this.renderer.canvas.role = 'img';
     this.attachShadow({ mode: 'open' }).append(el('style', {}, styles), this.page, this.dialog);
     // Play goes on however the dialog was closed, by its button or the Escape key
     this.dialog.addEventListener('close', () => { this.play(); });
     this.showSound();
+    void this.renderer.loaded.then(() => { this.draw(); });
   }
 
   connectedCallback (): void {
     window.addEventListener('keydown', this.onKeyDown);
+    window.addEventListener('keyup', this.onKeyUp);
+    window.addEventListener('blur', this.pause);
     document.addEventListener('visibilitychange', this.pause);
-    this.newGame();
-    this.showDialog(TITLE, `Tap 1 to ${COUNT} in order, as fast as you can.`, 'Play');
+    this.draw();
+    this.showDialog(TITLE, HELP, 'Play');
   }
 
   disconnectedCallback (): void {
     window.removeEventListener('keydown', this.onKeyDown);
+    window.removeEventListener('keyup', this.onKeyUp);
+    window.removeEventListener('blur', this.pause);
     document.removeEventListener('visibilitychange', this.pause);
-    this.playing = false;
+    this.setPlaying(false);
   }
 
   /** A page that sets effects-volume, from 0 to 1, takes over from the game's own sound button */
@@ -71,105 +97,125 @@ class GameElement extends HTMLElement {
   }
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key !== 'Escape' || !this.ownsKey(event)) {
+    if (this.dialog.open && event.key === 'Escape' && this.ownsKey(event)) {
+      event.preventDefault();
+      if (this.dialogReady) {
+        this.dialog.close();
+      }
       return;
     }
-    if (this.dialog.open) {
-      event.preventDefault();
-      this.dialog.close();
-    } else if (this.playing) {
-      event.preventDefault();
+    if (!this.loop.running || event.ctrlKey || event.metaKey || event.altKey || !this.ownsKey(event)) {
+      return;
+    }
+    const once = action(event.code);
+    if (event.key === 'p' || event.key === 'P' || event.key === 'Escape') {
+      event.preventDefault(); // or the same Escape closes the dialog it opens
       this.pause();
+    } else if (once !== undefined && !(event.code === 'Space' && onButton(event))) {
+      event.preventDefault(); // no scrolling
+      if (!event.repeat) {
+        this.game[once]();
+      }
+    } else if (this.keys.press(event.code)) {
+      event.preventDefault();
     }
   };
 
-  private newGame (): void {
-    this.game = new Game(seeded(Date.now()));
-    this.board.replaceChildren(...this.game.numbers.map((number) => {
-      const button = this.button(String(number), () => { this.tap(number, button); });
-      return button;
-    }));
-    this.showTime();
-  }
+  private readonly onKeyUp = (event: KeyboardEvent): void => {
+    this.keys.release(event.code);
+  };
 
   private play (): void {
     if (!this.isConnected) {
       return;
     }
-    if (this.game.won) {
-      this.newGame();
+    if (this.game.over) {
+      this.game = new Game(seeded(Date.now()));
     }
+    // The dialog gives focus back to the button that opened it, where Space would press it instead of firing
+    (this.shadowRoot?.activeElement as HTMLElement | null)?.blur();
+    this.sound.unlock();
     this.setPlaying(true);
-    this.lastFrame = performance.now();
-    requestAnimationFrame(this.frame);
   }
 
   private readonly pause = (): void => {
-    if (this.playing) {
-      this.showDialog('Paused', '', 'Resume');
+    if (this.loop.running) {
+      this.showDialog('Paused', HELP, 'Resume');
     }
   };
 
-  private readonly frame = (now: number): void => {
-    if (!this.playing) {
-      return;
-    }
-    this.game.step(Math.max(0, now - this.lastFrame) / 1000);
-    this.lastFrame = now;
-    this.showTime();
-    requestAnimationFrame(this.frame);
-  };
-
-  private tap (number: number, button: HTMLButtonElement): void {
-    this.sound.unlock();
-    const event = this.game.tap(number);
-    if (event === null) {
-      return;
-    }
-    this.sound.play(event);
-    if (event === 'wrong') {
+  private step (dt: number): void {
+    const { game } = this;
+    for (const event of game.step(dt, this.keys.controls)) {
+      this.sound.play(event);
       if (!reducedMotion()) {
-        button.animate({ translate: ['0', '-6px', '6px', '0'] }, 150);
+        this.effects.react(event);
       }
-      return;
     }
-    button.ariaDisabled = 'true';
-    if (event === 'won') {
+    if (game.over) {
       this.showResult();
     }
   }
 
-  private showResult (): void {
-    const { time } = this.game;
-    const best = load('best');
-    const isBest = typeof best !== 'number' || time < best;
-    if (isBest) {
-      save('best', time);
+  private draw (): void {
+    const { game } = this;
+    this.renderer.draw(game, this.effects, this.best, this.time);
+    this.hum();
+    const label = `A rocket among drifting rocks. Wave ${game.wave}, rockets ${game.ships}`;
+    if (this.renderer.canvas.ariaLabel !== label) {
+      this.renderer.canvas.ariaLabel = label;
     }
-    this.showDialog(formatTime(time), isBest ? 'Your best time!' : `Your best is ${formatTime(best)}.`, 'Play Again');
+  }
+
+  private hum (): void {
+    const { ship, saucer } = this.game;
+    const { running } = this.loop;
+    this.sound.hum('thrust', running && ship?.thrusting === true);
+    this.sound.hum('largeSaucer', running && saucer?.size === 'large');
+    this.sound.hum('smallSaucer', running && saucer?.size === 'small');
+  }
+
+  private showResult (): void {
+    const { score } = this.game;
+    const isBest = score > this.best;
+    if (isBest) {
+      this.best = score;
+      save('best', score);
+    }
+    this.showDialog(`${score.toLocaleString()} points`, isBest ? 'Your best yet!' : `Your best is ${this.best.toLocaleString()}.`, 'Play Again');
   }
 
   private setPlaying (playing: boolean): void {
-    this.playing = playing;
-    this.page.inert = !playing;
-    this.board.classList.toggle('covered', !playing); // no planning ahead while the clock is stopped
+    if (playing) {
+      this.loop.start();
+    } else {
+      this.loop.stop();
+    }
+    this.hum();
+    this.keys.releaseAll();
+    this.page.inert = !playing && this.dialog.open;
+    this.page.classList.toggle('playing', playing);
     this.pauseButton.disabled = !playing;
   }
 
-  private showDialog (title: string, text: string, action: string): void {
-    this.setPlaying(false);
-    this.dialog.ariaLabel = title;
-    this.dialog.replaceChildren(
-      el('h2', {}, title),
-      ...(text === '' ? [] : [el('p', {}, text)]),
-      this.button(action, () => { this.dialog.close(); }, 'primary')
-    );
-    // Not modal, which would shut off the whole page around the game as well
-    this.dialog.show();
+  private get dialogReady (): boolean {
+    return performance.now() - this.dialogOpened > DIALOG_DELAY;
   }
 
-  private showTime (): void {
-    this.time.textContent = formatTime(this.game.time);
+  private showDialog (title: string, text: string, label: string): void {
+    this.setPlaying(false);
+    const close = this.button(label, () => {
+      if (this.dialogReady) {
+        this.dialog.close();
+      }
+    }, 'primary');
+    this.dialog.ariaLabel = title;
+    this.dialog.replaceChildren(el('h2', {}, title), el('p', {}, text), close);
+    // Not modal, which would shut off the whole page around the game as well
+    this.dialog.show();
+    this.page.inert = true;
+    this.dialogOpened = performance.now();
+    close.focus();
   }
 
   private showSound (): void {

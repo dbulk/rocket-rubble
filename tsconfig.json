@@ -3,7 +3,7 @@
     "target": "es2020",
     "module": "es2022",
     "moduleResolution": "Bundler",
-    "types": ["node"], /* For the tests and vite.config.ts */
+    "types": ["node", "vite/client"], /* For the tests and vite.config.ts, and for importing images */
     "allowImportingTsExtensions": true, /* Lets node run the tests and scripts straight from source. */
     "noEmit": true,
     "strict": true,

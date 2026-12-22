@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- High scores: your own ten best are kept, with the day you got them, starting with your best so far. See them from the opening screen or after a game
+- On a site that keeps public scores, make this week's or the all-time top ten and put your initials on it
+- For sites: set the element's `scores` property to keep public scores
+
 ## v0.1.0 - 2026-12-21
 
 - The first playable version: a rocket with thrust and drift, rocks that split, two kinds of saucer, hyperspace, and an extra rocket every 10,000 points

@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Playing in two tabs no longer loses high scores
+- Pressing Escape while entering your initials no longer loses your public score
 
 ## v0.2.1 - 2026-12-21
 

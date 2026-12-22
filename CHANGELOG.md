@@ -5,6 +5,7 @@
 - Playing in two tabs no longer loses high scores
 - Pressing Escape while entering your initials no longer loses your public score
 - For sites: removing the game from the page also stops its audio
+- For sites: a game that is moved, or taken off the page and put back, is paused where it was
 - The game no longer keeps the browser's audio running while it's paused
 
 ## v0.2.1 - 2026-12-21

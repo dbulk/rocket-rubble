@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { EXTRA_SHIP, Game, IRON_HITS, ROCKS, SHIPS, type Controls, type GameEvent, type Rock, type RockSize, type Saucer, type Ship } from '../src/game.ts';
-import { seeded } from '../src/random.ts';
+import { EXTRA_SHIP, Game, IRON_HITS, ROCKS, SHIPS, type Controls, type GameEvent, type Input, type Rock, type RockSize, type Saucer, type Ship } from '../src/game.ts';
 import { FIELD, distance, shapeField } from '../src/space.ts';
 import { WEAPONS, WEAPON_SECONDS } from '../src/weapons.ts';
 
@@ -14,7 +13,7 @@ const saucer = (props: Partial<Saucer>): Saucer => ({ size: 'large', x: 0, y: 0,
 
 /** One still rock, out of the way in the corner, so that the wave goes on */
 function quiet (seed = 1): Game & { ship: Ship } {
-  const game = new Game(seeded(seed));
+  const game = new Game(seed);
   game.rocks = [rock('small', 20, 20)];
   return game as Game & { ship: Ship };
 }
@@ -25,17 +24,39 @@ function run (game: Game, seconds: number, controls = IDLE): GameEvent[] {
 
 const types = (events: GameEvent[]): string[] => events.map(({ type }) => type).filter((type) => type !== 'beat');
 
-test('the same seed and inputs always play the same', () => {
-  const play = (seed: number): unknown => {
-    const game = new Game(seeded(seed));
-    for (let i = 0; i < 40; i++) {
-      game.fire();
-      run(game, 0.5, { turn: i % 3 - 1, thrust: i % 4 === 0, fire: true });
-    }
-    return JSON.parse(JSON.stringify(game));
+test('a seed and a list of inputs give the same game again', () => {
+  const play = (seed: number): { game: Game, inputs: Input[] } => {
+    const game = new Game(seed);
+    const inputs = Array.from({ length: 20 / DT }, (_, i): Input => {
+      const half = Math.floor(i * DT * 2);
+      return {
+        turn: half % 3 - 1,
+        thrust: half % 4 === 0,
+        fire: true,
+        shoot: i % 60 === 0,
+        jump: i === 1500,
+        field: i === 1000 ? shapeField(0.5) : undefined
+      };
+    });
+    inputs.forEach((input) => { game.step(DT, input); });
+    return { game, inputs };
   };
-  assert.deepEqual(play(1), play(1));
-  assert.notDeepEqual(play(1), play(2));
+  const { game, inputs } = play(1);
+  assert.ok(game.score > 0, 'it got somewhere');
+  const { seed, moves } = JSON.parse(JSON.stringify({ seed: game.seed, moves: inputs })) as { seed: number, moves: Input[] };
+  const again = new Game(seed);
+  moves.forEach((input) => { again.step(DT, input); });
+  assert.deepEqual(JSON.stringify(again), JSON.stringify(game));
+  assert.notEqual(JSON.stringify(play(2).game), JSON.stringify(game));
+});
+
+test('a step of no time only takes the input', () => {
+  const game = quiet();
+  Object.assign(game.ship, { vx: 100 });
+  const { x } = game.ship;
+  assert.deepEqual(types(game.step(0, { shoot: true, thrust: true })), ['fire']);
+  assert.equal(game.shots.length, 1);
+  assert.equal(game.ship.x, x);
 });
 
 test('the ship pushes the way it points, coasts on, and slows down', () => {
@@ -62,12 +83,12 @@ test('things leave at one edge and come back at the other', () => {
 test('only so many shots at once, until they run out', () => {
   const game = quiet();
   for (let i = 0; i < WEAPONS.gun.limit + 3; i++) {
-    game.fire();
+    game.step(0, { shoot: true });
   }
   assert.equal(game.shots.length, WEAPONS.gun.limit);
   run(game, 1.2);
   assert.equal(game.shots.length, 0);
-  game.fire();
+  game.step(0, { shoot: true });
   assert.equal(game.shots.length, 1);
 });
 
@@ -75,7 +96,7 @@ test('rocks split in two, twice, for more points each time', () => {
   for (const [size, left] of [['large', ['medium', 'medium']], ['medium', ['small', 'small']], ['small', []]] as const) {
     const game = quiet();
     game.rocks = [rock(size, WIDTH / 2, HEIGHT / 2 - 100)];
-    game.fire();
+    game.step(0, { shoot: true });
     while (game.shots.length > 0) {
       game.step(DT, IDLE);
     }
@@ -114,13 +135,13 @@ test('enough points win a ship', () => {
   const game = quiet();
   game.score = EXTRA_SHIP - 10;
   game.rocks.push(rock('small', WIDTH / 2, HEIGHT / 2 - 50));
-  game.fire();
+  game.step(0, { shoot: true });
   assert.ok(types(run(game, 0.3)).includes('extra'));
   assert.equal(game.ships, SHIPS + 1);
 });
 
 test('each wave has more rocks, up to a point, and none start on the ship', () => {
-  const game = new Game(seeded(3));
+  const game = new Game(3);
   const counts = [game.rocks.length];
   for (let i = 0; i < 5; i++) {
     game.rocks = [];
@@ -138,8 +159,7 @@ test('hyperspace moves the ship, and sometimes destroys it', () => {
   let lost = 0;
   for (let seed = 0; seed < 200; seed++) {
     const game = quiet(seed);
-    game.jump();
-    assert.deepEqual(types(game.step(DT, IDLE)), ['jump']);
+    assert.deepEqual(types(game.step(DT, { jump: true })), ['jump']);
     run(game, 0.9);
     if (game.ships < SHIPS) {
       lost++;
@@ -172,7 +192,7 @@ test('a small saucer shoots straight at the ship late in the game', () => {
 test('saucers score when shot, but not when they hit a rock', () => {
   const shot = quiet();
   shot.saucer = saucer({ x: WIDTH / 2, y: HEIGHT / 2 - 100 });
-  shot.fire();
+  shot.step(0, { shoot: true });
   run(shot, 0.3);
   assert.equal(shot.saucer, undefined);
   assert.equal(shot.score, 200);
@@ -186,12 +206,12 @@ test('saucers score when shot, but not when they hit a rock', () => {
 test('spread fires a fan, two at a time, and the machine gun fires while held', () => {
   const spread = quiet();
   spread.take('spread');
-  spread.fire();
+  spread.step(0, { shoot: true });
   assert.equal(spread.shots.length, 5);
   run(spread, 0.2);
-  spread.fire();
+  spread.step(0, { shoot: true });
   run(spread, 0.2);
-  spread.fire();
+  spread.step(0, { shoot: true });
   assert.equal(spread.shots.length, 10);
 
   const machine = quiet();
@@ -207,7 +227,7 @@ test('a laser goes through every rock in line, but not their pieces', () => {
   const game = quiet();
   game.take('laser');
   game.rocks = [rock('large', WIDTH / 2, HEIGHT / 2 - 100), { ...rock('large', WIDTH / 2, HEIGHT / 2 - 200), iron: true, hits: IRON_HITS }];
-  game.fire();
+  game.step(0, { shoot: true });
   run(game, 0.3);
   assert.deepEqual(game.rocks.map(({ size }) => size), ['medium', 'medium', 'medium', 'medium']);
 });
@@ -217,7 +237,7 @@ test('iron takes more hits, pays more, and breaks into plain rock', () => {
   game.rocks = [{ ...rock('large', WIDTH / 2, HEIGHT / 2 - 100), iron: true, hits: IRON_HITS }];
   for (let hit = 1; hit <= IRON_HITS; hit++) {
     assert.equal(game.rocks.length, 1);
-    game.fire();
+    game.step(0, { shoot: true });
     assert.ok(types(run(game, 0.2)).includes(hit < IRON_HITS ? 'dent' : 'rock'));
   }
   assert.equal(game.score, ROCKS.large.points * 3);
@@ -238,7 +258,7 @@ test('a shield takes one hit, with a moment to get away', () => {
 test('a saucer shot down leaves a powerup, which runs out', () => {
   const game = quiet();
   game.saucer = saucer({ size: 'small', x: WIDTH / 2, y: HEIGHT / 2 - 100 });
-  game.fire();
+  game.step(0, { shoot: true });
   run(game, 0.3);
   assert.equal(game.drops.length, 2);
   game.drops = [{ ...game.drops[0], type: 'laser', x: game.ship.x, y: game.ship.y }];
@@ -250,7 +270,7 @@ test('a saucer shot down leaves a powerup, which runs out', () => {
 });
 
 test('iron rocks come from wave 3', () => {
-  const game = new Game(seeded(3));
+  const game = new Game(3);
   const counts = [];
   for (let i = 0; i < 5; i++) {
     counts.push(game.rocks.filter(({ iron }) => iron).length);
@@ -271,7 +291,7 @@ test('another shape of field has the same area, and everything keeps its place i
   const game = quiet();
   game.rocks = [rock('small', WIDTH, HEIGHT / 4)];
   run(game, 0.1);
-  game.resize(tall);
+  game.step(0, { field: tall });
   assert.ok(distance(game.ship, { x: tall.width / 2, y: tall.height / 2 }, tall) < 1e-6);
   assert.ok(Math.abs(game.rocks[0].y - tall.height / 4) < 1e-6);
   assert.ok(game.safe > 0);

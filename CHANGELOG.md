@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.1.0 - 2026-12-21
 
 - The first playable version: a rocket with thrust and drift, rocks that split, two kinds of saucer, hyperspace, and an extra rocket every 10,000 points
 - Saucers drop powerups: a machine gun, spread shot, laser or shield

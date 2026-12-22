@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.1 - 2026-12-21
+
+- The game has its own icon for browser tabs and home screens
+
 ## v0.2.0 - 2026-12-21
 
 - High scores: your own ten best are kept, with the day you got them, starting with your best so far. See them from the opening screen or after a game

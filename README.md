@@ -13,7 +13,7 @@ Unzip the [latest release](https://github.com/dbulk/rocket-rubble/releases/lates
 <rocket-rubble style="height: 700px"></rocket-rubble>
 ```
 
-It fills the box it's given, so give it a height. The `index.html` in the folder plays it on a page of its own. The player's ten best games, their initials and the sound setting are kept in `localStorage`, under keys starting with `rocket-rubble:`.
+It fills the box it's given, so give it a height. The `index.html` in the folder plays it on a page of its own. `icon.svg` and `apple-touch-icon.png` are the game's icons, for your pages to use. The player's ten best games, their initials and the sound setting are kept in `localStorage`, under keys starting with `rocket-rubble:`.
 
 ### Keys
 

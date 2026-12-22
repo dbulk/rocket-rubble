@@ -8,8 +8,8 @@ const FIRE_KEYS = ['Space'];
 const JUMP_KEYS = ['ArrowDown', 'KeyS'];
 
 /** What a key does once each time it's pressed, however long it's held */
-export function action (code: string): 'fire' | 'jump' | undefined {
-  return FIRE_KEYS.includes(code) ? 'fire' : JUMP_KEYS.includes(code) ? 'jump' : undefined;
+export function action (code: string): 'shoot' | 'jump' | undefined {
+  return FIRE_KEYS.includes(code) ? 'shoot' : JUMP_KEYS.includes(code) ? 'jump' : undefined;
 }
 
 /** The keys that work for as long as they're held */

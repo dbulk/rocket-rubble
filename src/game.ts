@@ -1,4 +1,4 @@
-import type { Random } from './random.ts';
+import { seeded, type Random } from './random.ts';
 import { FIELD, angleOf, between, distance, drift, vector, type Body, type Field, type Point } from './space.ts';
 import { WEAPONS, WEAPON_SECONDS, type PowerupType, type Weapon } from './weapons.ts';
 
@@ -84,6 +84,16 @@ export interface Drop extends Body { readonly type: PowerupType, life: number }
 /** Turn runs from -1 (left) to 1 (right). Fire is whether it's held, which only matters to an automatic weapon. */
 export interface Controls { turn: number, thrust: boolean, fire: boolean }
 
+/** All that a player can do. The same seed, first field, steps and input always give the same game. */
+export interface Input extends Partial<Controls> {
+  /** Fires once, with any weapon */
+  readonly shoot?: boolean
+  /** Into hyperspace, to come out anywhere at all */
+  readonly jump?: boolean
+  /** A new shape for the field, as when a phone is turned */
+  readonly field?: Field
+}
+
 export type GameEvent =
   | { type: 'saucerFire' | 'jump' | 'extra' | 'wave' }
   | { type: 'fire', weapon: Weapon }
@@ -114,6 +124,7 @@ export class Game {
   private reload = 0;
   private volleys = 0; // fired so far
   field: Field;
+  readonly seed: number;
   private readonly random: Random;
   private events: GameEvent[] = [];
   private jumping = false;
@@ -124,15 +135,16 @@ export class Game {
   private beatWait = SLOW_BEAT;
   private beatHigh = false;
 
-  constructor (random: Random, field = FIELD) {
-    this.random = random;
+  constructor (seed: number, field = FIELD) {
+    this.seed = seed;
+    this.random = seeded(seed);
     this.field = field;
     this.placeShip({ x: this.field.width / 2, y: this.field.height / 2 });
     this.startWave();
   }
 
-  /** Stretches everything's place to match, as when a phone is turned. That can put a rock on the ship, so it's safe for a moment. */
-  resize (field: Field): void {
+  /** Stretches everything's place to match. That can put a rock on the ship, so it's safe for a moment. */
+  private resize (field: Field): void {
     const { width, height } = this.field;
     if (field.width === width && field.height === height) {
       return;
@@ -154,7 +166,7 @@ export class Game {
     return this.ships === 0 && this.shipWait <= 0;
   }
 
-  fire (): void {
+  private fire (): void {
     const { ship, weapon } = this;
     const { limit, reload, count, across, wobble } = WEAPONS[weapon];
     if (ship === undefined || this.reload > 0 || this.countVolleys('ship') >= limit) {
@@ -169,8 +181,7 @@ export class Game {
     this.events.push({ type: 'fire', weapon });
   }
 
-  /** Into hyperspace, to come out anywhere at all */
-  jump (): void {
+  private jump (): void {
     if (this.ship !== undefined) {
       this.ship = undefined;
       this.jumping = true;
@@ -179,9 +190,19 @@ export class Game {
     }
   }
 
-  /** Moves everything on by dt. Returns what has happened since the last step. */
-  step (dt: number, controls: Controls): GameEvent[] {
-    if (!this.over) {
+  /** Moves everything on by dt, and returns what happened. With no time at all it only takes the input, for a new field while the game is paused. */
+  step (dt: number, { turn = 0, thrust = false, fire = false, shoot, jump, field }: Input = {}): GameEvent[] {
+    const controls = { turn, thrust, fire };
+    if (field !== undefined) {
+      this.resize(field);
+    }
+    if (shoot === true) {
+      this.fire();
+    }
+    if (jump === true) {
+      this.jump();
+    }
+    if (dt > 0 && !this.over) {
       this.moveShip(dt, controls);
       this.runWeapon(dt, controls);
       for (const rock of this.rocks) {

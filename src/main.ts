@@ -1,9 +1,8 @@
 import { reducedMotion } from './dom.ts';
 import { Effects } from './effects.ts';
-import { Game } from './game.ts';
+import { Game, type Input } from './game.ts';
 import { Keys, Touches, action } from './input.ts';
 import { Loop } from './loop.ts';
-import { seeded } from './random.ts';
 import { Renderer } from './renderer.ts';
 import { Shell, type Content } from './shell.ts';
 import { FIELD, shapeField } from './space.ts';
@@ -27,7 +26,8 @@ const onButton = (event: Event): boolean => event.composedPath()[0] instanceof H
 const formatScore = (score: number): string => score.toLocaleString();
 
 class GameElement extends Shell {
-  private game = new Game(seeded(Date.now()));
+  private game = new Game(Date.now());
+  private input: Input = {}; // since the last step, besides the keys held
   private time = 0; // played, in seconds
   private readonly loop = new Loop(
     (dt) => { this.step(dt); },
@@ -48,7 +48,7 @@ class GameElement extends Shell {
   }
 
   protected newGame (): void {
-    this.game = new Game(seeded(Date.now()), this.game.field);
+    this.game = new Game(Date.now(), this.game.field);
   }
 
   protected setPlaying (playing: boolean): void {
@@ -60,6 +60,7 @@ class GameElement extends Shell {
     }
     this.hum();
     this.keys.releaseAll();
+    this.input = {};
     this.touches.clear();
   }
 
@@ -105,9 +106,9 @@ class GameElement extends Shell {
     this.page.classList.toggle('touch', touchscreen.matches);
     this.renderer.statusTop = fills ? HEADER : 0;
     if (!fills) {
-      this.game.resize(FIELD);
+      this.game.step(0, { field: FIELD });
     } else if (clientWidth > 0 && clientHeight > 0) {
-      this.game.resize(shapeField(clientWidth / clientHeight));
+      this.game.step(0, { field: shapeField(clientWidth / clientHeight) });
     }
     this.draw();
   };
@@ -119,14 +120,15 @@ class GameElement extends Shell {
     }
     const once = action(code);
     if (once !== undefined && !repeat) {
-      this.game[once]();
+      this.input = { ...this.input, [once]: true };
     }
     return this.keys.press(code) || once !== undefined;
   }
 
   private step (dt: number): void {
-    const { game } = this;
-    for (const event of game.step(dt, this.keys.controls)) {
+    const { game, input } = this;
+    this.input = {};
+    for (const event of game.step(dt, { ...this.keys.controls, ...input })) {
       this.sound.play(event);
       this.effects.react(event, reducedMotion());
     }

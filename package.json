@@ -1,6 +1,6 @@
 {
   "name": "rocket-rubble",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Blast drifting rocks to rubble from a little rocket",
   "scripts": {
     "start": "vite",

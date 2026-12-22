@@ -185,6 +185,7 @@ class GameElement extends HTMLElement {
     }
     if (!this.started) {
       this.started = true;
+      this.mine.refresh(); // the best is shown during play
       this.scores?.start();
     }
     // The dialog gives focus back to the button that opened it, where Space would press it instead of firing
@@ -230,6 +231,7 @@ class GameElement extends HTMLElement {
 
   private showResult (): void {
     const { score } = this.game;
+    this.mine.refresh();
     const { best } = this.mine;
     const board = this.scoreboard(this.mine.add(score, Date.now()));
     this.showDialog(`${formatScore(score)} points`, [score > best ? 'Your best yet!' : `Your best is ${formatScore(best)}.`, board.element], 'Play Again');
@@ -239,6 +241,7 @@ class GameElement extends HTMLElement {
   }
 
   private showScores (): void {
+    this.mine.refresh();
     const board = this.scoreboard(-1);
     this.showDialog('High Scores', [board.element], 'Play');
     if (this.scores !== undefined) {

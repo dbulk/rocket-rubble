@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Playing in two tabs no longer loses high scores
+
 ## v0.2.1 - 2026-12-21
 
 - The game has its own icon for browser tabs and home screens

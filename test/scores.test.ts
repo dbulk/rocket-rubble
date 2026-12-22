@@ -31,6 +31,26 @@ test('keeps the ten best, highest first, and says where a new one is', () => {
   assert.deepEqual(new MyScores().entries, mine.entries);
 });
 
+test('two tabs keep each other\'s scores', () => {
+  const one = new MyScores();
+  const two = new MyScores();
+  one.add(100, 1);
+  assert.equal(two.add(50, 2), 1);
+  assert.equal(one.add(70, 3), 1);
+  two.refresh();
+  assert.deepEqual(two.entries.map(({ score }) => score), [100, 70, 50]);
+  assert.deepEqual(new MyScores().entries, two.entries);
+});
+
+test('scores last until the page closes when storage is blocked', () => {
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get: () => { throw new Error('blocked'); } });
+  const mine = new MyScores();
+  mine.add(100, 1);
+  mine.add(50, 2);
+  mine.refresh();
+  assert.deepEqual(mine.entries.map(({ score }) => score), [100, 50]);
+});
+
 test('nothing is not a score', () => {
   const mine = new MyScores();
   assert.equal(mine.add(0, 1), -1);

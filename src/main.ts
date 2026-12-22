@@ -99,6 +99,7 @@ class GameElement extends HTMLElement {
     this.removeEventListener('fullscreenchange', this.fit);
     this.resizing.disconnect();
     this.setPlaying(false);
+    this.sound.close();
   }
 
   /** A page that sets effects-volume, from 0 to 1, takes over from the game's own sound button */
@@ -263,6 +264,7 @@ class GameElement extends HTMLElement {
       this.loop.start();
     } else {
       this.loop.stop();
+      this.sound.rest();
     }
     this.hum();
     this.keys.releaseAll();

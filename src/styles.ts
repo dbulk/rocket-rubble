@@ -28,7 +28,7 @@ export default `
 [hidden] { display: none !important; }
 
 /* As wide as its height leaves room for */
-.page { width: min(100%, max(200px, 100cqh - 100px), 560px); margin: 0 auto; padding: 10px; }
+.page { width: min(100%, max(200px, (100cqh - 72px) * 4 / 3), 960px); margin: 0 auto; padding: 10px; }
 header { display: flex; align-items: center; gap: 8px; }
 h1 { flex: 1; margin: 0; font-size: 22px; }
 
@@ -71,8 +71,36 @@ h2 { margin: 4px 0 8px; font-size: 20px; }
 dialog p { margin: 0 0 18px; line-height: 1.5; white-space: pre-line; }
 
 /* This game */
-.time { margin: 8px 0; font-variant-numeric: tabular-nums; }
-.board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.board button { aspect-ratio: 1; padding: 0; font-size: 32px; }
-.covered button { color: transparent; }
+.page canvas {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  border-radius: 6px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.playing canvas { cursor: none; }
+
+/* On a touchscreen or in fullscreen the game fills the box, under the header and any buttons for the thumbs */
+.pad { display: none; }
+.fill { position: absolute; inset: 0; width: auto; padding: 0; background: #0d1020; color: #f1efe9; }
+.fill canvas { position: absolute; inset: 0; height: 100%; margin: 0; border-radius: 0; object-fit: contain; touch-action: none; }
+.fill header { position: relative; z-index: 1; padding: 8px 12px 0; }
+.fill button { background: rgb(120 135 175 / .35); color: #f1efe9; }
+.touch .pad {
+  position: absolute;
+  bottom: 12px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: min(200px, 50% - 16px);
+  touch-action: none;
+}
+.touch .turn { left: 12px; }
+.touch .act { right: 12px; }
+.pad button { height: 78px; padding: 0; touch-action: none; -webkit-touch-callout: none; }
+.pad .arrowdown { grid-column: 1 / -1; height: 44px; }
+.touch .space { background: rgb(47 111 189 / .6); }
+.pad button:active { filter: brightness(1.4); }
+.turn button { font-size: 26px; }
 `;

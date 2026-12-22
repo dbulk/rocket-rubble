@@ -31,6 +31,8 @@ const crunches = {
   ship: { pitch: 350, seconds: 1.1 }
 };
 
+const LONGEST = 1.1; // seconds, the ship's crunch
+
 /** Sounds that go on for as long as something does */
 export type Hum = 'thrust' | 'largeSaucer' | 'smallSaucer';
 const HUM_VOLUMES: Record<Hum, number> = { thrust: 0.25, largeSaucer: 0.03, smallSaucer: 0.03 };
@@ -40,12 +42,28 @@ export class Sound {
   /** Set from outside the game, from 0 to 1. Once set, it replaces the game's own on/off setting. */
   hostVolume: number | undefined;
   private context: AudioContext | undefined;
+  private resting: ReturnType<typeof setTimeout> | undefined;
   private readonly hums = new Map<Hum, { gain: GainNode, level: number }>();
 
   /** Browsers only allow sound after a click or key press, so call this from one */
   unlock (): void {
+    clearTimeout(this.resting);
     this.context ??= new AudioContext();
-    void this.context.resume();
+    this.context.resume().catch(() => { }); // closed while the browser was still holding sound back
+  }
+
+  /** Stops the audio, hums and all, once the sounds already playing are over. Call it when play stops; unlock() starts it again. */
+  rest (): void {
+    clearTimeout(this.resting);
+    this.resting = setTimeout(() => { void this.context?.suspend(); }, LONGEST * 1000 + 200);
+  }
+
+  /** Lets go of the browser's audio when the game leaves the page. The next unlock() starts it again. */
+  close (): void {
+    clearTimeout(this.resting);
+    void this.context?.close();
+    this.context = undefined;
+    this.hums.clear(); // they belong to the old context
   }
 
   toggle (): void {

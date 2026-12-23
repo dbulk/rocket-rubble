@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The game opens on a start screen of its own, with rocks drifting by. High scores, how to play and credits open inside it
+- Pausing and the end of a game show over the dimmed game, with no box around them
 
 ## v0.2.2 - 2026-12-22
 

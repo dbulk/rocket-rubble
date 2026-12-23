@@ -69,6 +69,16 @@ dialog {
 }
 h2 { margin: 4px 0 8px; font-size: 20px; }
 dialog p { margin: 0 0 18px; line-height: 1.5; white-space: pre-line; }
+/* No panel but the game's own dimmed screen, unless there's something to read closely or type into */
+dialog:not(:has(form)) {
+  --fg: #fff;
+  --key: rgb(255 255 255 / .2);
+  border: 0;
+  border-radius: 0;
+  background: rgb(0 0 0 / .7);
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / .7);
+}
+dialog:not(:has(form)) h2 { font-size: 30px; }
 
 /* The start screen. Every measure is of the box, so Play is in the same place in every game. */
 .start {
@@ -109,6 +119,21 @@ dialog p { margin: 0 0 18px; line-height: 1.5; white-space: pre-line; }
   color: var(--on-go, #fff);
   font-size: clamp(20px, 4cqh, 26px);
 }
+/* From Play down to the links */
+.under {
+  position: absolute;
+  inset: calc(53cqh + clamp(46px, 10cqh, 60px)) 8px calc(2.5cqh + 48px);
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  justify-content: center;
+  gap: 6px;
+  padding-top: 2cqh;
+  overflow: auto;
+}
+.choices { display: contents; }
+.under button { min-height: 44px; padding: 0 14px; }
+.under [aria-pressed=true] { background: var(--go, var(--accent)); color: var(--on-go, #fff); }
 .links { position: absolute; inset: auto 8px 2.5cqh; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .links button { min-height: 44px; padding: 0 12px; }
 .sub {
@@ -125,10 +150,11 @@ dialog p { margin: 0 0 18px; line-height: 1.5; white-space: pre-line; }
 .sub h2 { margin: auto 0 12px; font-size: 26px; }
 .sub > p { max-width: 420px; margin: 0 0 16px; line-height: 1.5; white-space: pre-line; }
 .sub .scores { width: min(288px, 100%); }
-.sub > button { flex: none; min-height: 44px; margin-bottom: auto; }
+.sub > button { flex: none; min-height: 44px; margin-bottom: auto; padding: 0 14px; }
 @container (max-height: 400px) {
   .links { bottom: 4px; }
-  .links button { min-height: 36px; }
+  .links button, .under button { min-height: 36px; }
+  .under { bottom: 42px; gap: 4px; padding-top: 4px; }
 }
 @container (max-width: 340px) {
   .links { gap: 4px; }

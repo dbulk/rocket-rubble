@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.3.0 - 2026-12-22
 
 - After a pause, a 3, 2, 1 shows over the game before play carries on, so you can see where the rocks are
 - The game opens on a start screen of its own, with rocks drifting by. High scores, how to play and credits open inside it

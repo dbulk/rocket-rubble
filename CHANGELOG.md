@@ -7,6 +7,7 @@
 - For sites: removing the game from the page also stops its audio
 - For sites: a game that is moved, or taken off the page and put back, is paused where it was
 - The game no longer keeps the browser's audio running while it's paused
+- For sites: the art now has its own license, `LICENSE-ART.md` in the release. Use it for anything with credit, except training AI. The code is still MIT
 
 ## v0.2.1 - 2026-12-21
 

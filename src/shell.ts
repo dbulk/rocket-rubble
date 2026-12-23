@@ -2,15 +2,16 @@ import { el } from './dom.ts';
 import { Scoreboard } from './scoreboard.ts';
 import { MyScores, type Scores } from './scores.ts';
 import { Sound } from './sound.ts';
+import { StartScreen, parts, type Backdrop, type Content } from './start.ts';
 import styles from './styles.ts';
 
 const BOARD = 'main'; // the only one
 const DIALOG_DELAY = 400; // ms before it can be closed, as a click or key may have been meant for the game
 
-/** A stop between levels is a pause too. A dialog is open in every state but playing. */
+/** The start screen shows in title. A stop between levels is a pause too. A dialog is open in paused and over. */
 export type State = 'title' | 'playing' | 'paused' | 'over';
 
-export type Content = Array<string | HTMLElement>;
+export type { Content };
 
 interface Dialog {
   readonly title: string
@@ -37,6 +38,10 @@ export abstract class Shell extends HTMLElement {
   protected readonly sound = new Sound();
   /** Starts with the header. The game adds the rest. */
   protected readonly page: HTMLElement;
+  /** Markup for the start screen to show instead of the game's name */
+  protected readonly logo: string | undefined = undefined;
+  protected readonly backdrop: Backdrop | undefined = undefined;
+  private start: StartScreen | undefined; // made when the game is first on a page
   private readonly heading: string;
   private readonly soundButton = this.button('', () => { this.sound.toggle(); this.showSound(); });
   private readonly pauseButton = this.button('Pause', () => { this.pause(); });
@@ -57,7 +62,8 @@ export abstract class Shell extends HTMLElement {
   protected abstract newGame (): void;
   /** Called with every change of state. Whatever moves should do so only while it's playing. */
   protected abstract setPlaying (playing: boolean): void;
-  protected abstract titleContent (): Content;
+  protected abstract helpContent (): Content;
+  protected abstract creditsContent (): Content;
   protected abstract pauseContent (): Content;
   protected abstract formatScore (score: number): string;
   /** Adds what the game listens to outside itself, with the signal, which removes it when the game leaves the page */
@@ -74,13 +80,15 @@ export abstract class Shell extends HTMLElement {
     if (this.dialog.open) { // it's back, and carries on from where it was
       this.focusAction();
     } else {
+      this.start ??= this.makeStart();
       this.enter('title');
-      this.showTitle();
+      this.start.focus();
     }
   }
 
   disconnectedCallback (): void {
     this.pause();
+    this.start?.stop();
     this.connection.abort();
     this.sound.close();
   }
@@ -142,7 +150,7 @@ export abstract class Shell extends HTMLElement {
       this.mine.refresh(); // a game may show the best during play
       this.scores?.start();
     }
-    // The dialog gives focus back to the button that opened it, where Space would press it instead of playing
+    // Focus is on Play, or on the button that opened the dialog, where Space would press it instead of playing
     (this.shadowRoot?.activeElement as HTMLElement | null)?.blur();
     this.sound.unlock();
     this.enter('playing');
@@ -151,9 +159,15 @@ export abstract class Shell extends HTMLElement {
   private enter (state: State): void {
     this.state = state;
     const playing = state === 'playing';
+    this.page.hidden = state === 'title'; // or it could make the start screen scroll
     this.page.inert = !playing;
     this.page.classList.toggle('playing', playing);
     this.pauseButton.disabled = !playing;
+    if (state === 'title') {
+      this.start?.show();
+    } else {
+      this.start?.hide();
+    }
     this.setPlaying(playing);
   }
 
@@ -166,7 +180,11 @@ export abstract class Shell extends HTMLElement {
     if (!this.ownsKey(event)) {
       return;
     }
-    if (this.state !== 'playing') {
+    if (this.state === 'title') {
+      if (event.key === 'Escape' && this.start?.back() === true) {
+        event.preventDefault();
+      }
+    } else if (this.state !== 'playing') {
       if (event.key === 'Escape') {
         event.preventDefault();
         if (this.shown?.canEscape?.() !== false) {
@@ -183,22 +201,29 @@ export abstract class Shell extends HTMLElement {
     }
   };
 
-  private showTitle (): void {
-    this.showDialog({
-      title: this.heading,
-      content: [...this.titleContent(), this.button('High Scores', () => { this.showScores(); }, 'other')],
-      action: 'Play',
-      onClose: () => { this.play(); }
+  private makeStart (): StartScreen {
+    const start = new StartScreen({
+      name: this.heading,
+      logo: this.logo,
+      backdrop: this.backdrop,
+      onPlay: () => { this.play(); },
+      pages: {
+        'High Scores': () => [this.openScores()],
+        'How to Play': () => this.helpContent(),
+        Credits: () => this.creditsContent()
+      }
     });
+    this.shadowRoot?.append(start.element);
+    return start;
   }
 
-  private showScores (): void {
+  private openScores (): HTMLElement {
     this.mine.refresh();
     const board = this.scoreboard(-1);
-    this.showDialog({ title: 'High Scores', content: [board.element], action: 'Play', onClose: () => { this.play(); } });
     if (this.scores !== undefined) {
       void board.connect(this.scores);
     }
+    return board.element;
   }
 
   private scoreboard (place: number): Scoreboard {
@@ -212,7 +237,7 @@ export abstract class Shell extends HTMLElement {
     this.dialog.ariaLabel = title;
     this.dialog.replaceChildren(
       el('h2', {}, title),
-      ...content.map((part) => typeof part === 'string' ? el('p', {}, part) : part),
+      ...parts(content),
       this.button(action, () => { this.closeDialog(); }, 'primary')
     );
     // Not modal, which would shut off the whole page around the game as well
@@ -227,7 +252,7 @@ export abstract class Shell extends HTMLElement {
     }
   }
 
-  /** Not the first button in the dialog, such as High Scores */
+  /** Not the first button in the dialog, such as a tab of the scores */
   private focusAction (): void {
     this.dialog.querySelector<HTMLElement>(':scope > .primary')?.focus();
   }

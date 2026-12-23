@@ -33,6 +33,8 @@ export const loadSprites = () => ({
   saucer: load(saucer)
 });
 
+export type Sprites = ReturnType<typeof loadSprites>;
+
 /** The same rock in steel blue with a pale rim, so that it stands out by more than its color */
 export function drawIron (image: HTMLImageElement, radius: number): HTMLCanvasElement {
   const { canvas, context } = makeCanvas(SPRITE_SIZE, SPRITE_SIZE);

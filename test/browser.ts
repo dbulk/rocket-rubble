@@ -33,10 +33,12 @@ export function press (key: string, code = key, target: EventTarget = document.b
 /** What the player sees of the game */
 export function look (element: HTMLElement): { title: string, text: string, click: (label: string) => void } {
   const root = element.shadowRoot as ShadowRoot;
-  const dialog = root.querySelector('dialog') as HTMLDialogElement;
+  // The dialog, or the start screen, or what's open inside that
+  const panel = root.querySelector('dialog[open], .sub') ?? root.querySelector('.start:not([hidden])');
+  const heading = panel?.querySelector('h1, h2');
   return {
-    title: dialog.open ? dialog.querySelector('h2')?.textContent ?? '' : '',
-    text: dialog.open ? dialog.textContent : '',
+    title: heading?.ariaLabel ?? heading?.getAttribute('aria-label') ?? heading?.textContent ?? '',
+    text: panel?.textContent ?? '',
     click (label) {
       const button = [...root.querySelectorAll('button')].find(({ textContent }) => textContent === label);
       if (button === undefined) {

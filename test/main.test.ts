@@ -22,6 +22,20 @@ function play (): Rocket {
   return element;
 }
 
+test('the start screen moves only while it shows on the page', () => {
+  const element = document.createElement('rocket-rubble') as Rocket;
+  document.body.replaceChildren(element);
+  assert.equal(look(element).title, 'Rocket Rubble');
+  assert.equal(isRunning(), true);
+  element.remove();
+  assert.equal(isRunning(), false);
+  document.body.append(element);
+  assert.equal(isRunning(), true);
+  look(element).click('Play');
+  press('p');
+  assert.equal(isRunning(), false);
+});
+
 test('Space fires, and everything stops while it is paused', () => {
   const element = play();
   press(' ', 'Space');

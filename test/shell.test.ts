@@ -14,7 +14,8 @@ class TestGame extends Shell {
   level (): void { this.interrupt('Level 2', ['Well done'], 'Start'); }
   protected newGame (): void { this.calls.push('new'); }
   protected setPlaying (playing: boolean): void { this.calls.push(playing ? 'go' : 'stop'); }
-  protected titleContent (): Content { return ['How to play']; }
+  protected helpContent (): Content { return ['Press things']; }
+  protected creditsContent (): Content { return ['Made by us']; }
   protected pauseContent (): Content { return ['Still here']; }
   protected formatScore (score: number): string { return `${score} points`; }
   protected keyDown ({ key }: KeyboardEvent): void { this.keys.push(key); }
@@ -54,10 +55,10 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-test('it opens on its title, and plays once that is closed', () => {
+test('it opens on its start screen, and Play plays', () => {
   const game = place();
   assert.equal(game.now(), 'title');
-  assert.match(look(game).text, /How to play/);
+  assert.equal(look(game).title, 'Test');
   look(game).click('Play');
   assert.equal(game.now(), 'playing');
   assert.equal(look(game).title, '');
@@ -65,14 +66,14 @@ test('it opens on its title, and plays once that is closed', () => {
 });
 
 test('a dialog can not be closed in its first moment', () => {
-  const game = new TestGame();
-  document.body.append(game);
-  look(game).click('Play');
+  const game = playing();
   press('Escape');
-  assert.equal(game.now(), 'title');
+  look(game).click('Resume');
+  press('Escape');
+  assert.equal(game.now(), 'paused');
   wait(0.5);
   press('Escape');
-  assert.equal(game.now(), 'playing');
+  assert.equal(game.now(), 'counting');
 });
 
 test('Escape, the button and hiding the page all pause it, and the same game goes on', () => {
@@ -87,6 +88,7 @@ test('Escape, the button and hiding the page all pause it, and the same game goe
     assert.equal(look(game).title, 'Paused');
     wait(1);
     look(game).click('Resume');
+    wait(3.1);
     assert.equal(game.now(), 'playing');
   }
   assert.ok(!game.calls.includes('new'));
@@ -110,6 +112,7 @@ test('a game can stop between levels', () => {
   assert.match(look(game).text, /Well done/);
   wait(1);
   look(game).click('Start');
+  wait(3.1);
   assert.equal(game.now(), 'playing');
   assert.ok(!game.calls.includes('new'));
 });
@@ -141,7 +144,25 @@ test('the end shows how it went against the best before it, and then a new game 
   assert.match(look(game).text, /Your best is 50 points\./);
 });
 
-test('high scores open from the title', async () => {
+test('its pages open inside the start screen, and Back or Escape closes them', () => {
+  const game = place();
+  for (const [page, text, close] of [
+    ['How to Play', /Press things/, () => { look(game).click('Back'); }],
+    ['Credits', /Made by us/, () => { press('Escape'); }]
+  ] as const) {
+    look(game).click(page);
+    assert.equal(look(game).title, page);
+    assert.match(look(game).text, text);
+    close();
+    assert.equal(look(game).title, 'Test');
+    assert.equal(game.shadowRoot?.activeElement?.textContent, page);
+  }
+  press('Escape');
+  assert.equal(game.now(), 'title');
+  assert.deepEqual(game.calls, ['stop']);
+});
+
+test('high scores open from the start screen', async () => {
   const game = playing();
   game.end(70);
   game.remove();
@@ -155,6 +176,7 @@ test('high scores open from the title', async () => {
   wait(1);
   look(another).click('Mine');
   assert.match(look(another).text, /70 points/);
+  look(another).click('Back');
   look(another).click('Play');
   assert.equal(another.now(), 'playing');
 });
@@ -167,6 +189,7 @@ test('the page hears of each new game, but not of a pause', () => {
   press('Escape');
   wait(1);
   press('Escape');
+  wait(3.1);
   assert.deepEqual(scores.calls, ['start']);
   game.end(0);
   wait(1);
@@ -223,6 +246,7 @@ test('put back on the page it is where it was', () => {
   assert.equal(look(game).title, 'Paused');
   wait(1);
   press('Escape');
+  wait(3.1);
   assert.equal(game.now(), 'playing');
   press('x');
   assert.deepEqual(game.keys, ['x']); // once, not once for each time it was added

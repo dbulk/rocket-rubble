@@ -1,7 +1,9 @@
+import { Drift } from './backdrop.ts';
 import { reducedMotion } from './dom.ts';
 import { Effects } from './effects.ts';
 import { Game, type Input } from './game.ts';
 import { Keys, Touches, action } from './input.ts';
+import { LOGO } from './logo.ts';
 import { Loop } from './loop.ts';
 import { Renderer } from './renderer.ts';
 import { Shell, type Content } from './shell.ts';
@@ -18,6 +20,11 @@ const TOUCH_HELP = `Shoot the rocks, and don't let them hit you.
 
 Shoot saucers for powerups.
 Hyperspace takes you anywhere, if you dare.`;
+
+const CREDITS = `Made by Dave Bulkin
+Code under the MIT license
+Art includes AI-generated images, edited for the game
+Logo lettering from Bungee by David Jonathan Ross`;
 
 const HEADER = 50; // pixels, where it's over the game
 
@@ -38,13 +45,15 @@ class GameElement extends Shell {
   private readonly keys = new Keys();
   private readonly touches = new Touches((code) => { this.press(code); }, (code) => { this.keys.release(code); });
   private readonly renderer = new Renderer();
+  protected readonly logo = LOGO;
+  protected readonly backdrop = new Drift(this.renderer.sprites);
   private readonly touchscreen = matchMedia('(pointer: coarse)');
 
   constructor () {
     super('Rocket Rubble');
     this.renderer.canvas.role = 'img';
     this.page.append(this.renderer.canvas, ...makePads(this.touches));
-    void this.renderer.loaded.then(() => { this.draw(); });
+    void this.renderer.loaded.then(() => { this.draw(); this.backdrop.draw(); });
   }
 
   protected newGame (): void {
@@ -57,19 +66,23 @@ class GameElement extends Shell {
     } else {
       this.loop.stop();
       this.sound.rest();
+      this.keys.releaseAll(); // not when play starts, as they may be held from the count
+      this.touches.clear();
     }
     this.hum();
-    this.keys.releaseAll();
     this.input = {};
-    this.touches.clear();
   }
 
-  protected titleContent (): Content {
+  protected helpContent (): Content {
     return [this.touchscreen.matches ? TOUCH_HELP : HELP];
   }
 
+  protected creditsContent (): Content {
+    return [CREDITS];
+  }
+
   protected pauseContent (): Content {
-    return this.titleContent();
+    return this.helpContent();
   }
 
   protected formatScore (score: number): string {
@@ -115,7 +128,7 @@ class GameElement extends Shell {
 
   /** Returns whether the key does anything */
   private press (code: string, repeat = false): boolean {
-    if (this.state !== 'playing') {
+    if (this.state !== 'playing' && this.state !== 'counting') {
       return false;
     }
     const once = action(code);

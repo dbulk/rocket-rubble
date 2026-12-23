@@ -1,16 +1,18 @@
+import { CountIn } from './countin.ts';
 import { el } from './dom.ts';
 import { Scoreboard } from './scoreboard.ts';
 import { MyScores, type Scores } from './scores.ts';
 import { Sound } from './sound.ts';
+import { StartScreen, parts, type Backdrop, type Content } from './start.ts';
 import styles from './styles.ts';
 
 const BOARD = 'main'; // the only one
 const DIALOG_DELAY = 400; // ms before it can be closed, as a click or key may have been meant for the game
 
-/** A stop between levels is a pause too. A dialog is open in every state but playing. */
-export type State = 'title' | 'playing' | 'paused' | 'over';
+/** The start screen shows in title. A stop between levels is a pause too. A dialog is open in paused and over. The game shows, but holds still, in counting. */
+export type State = 'title' | 'counting' | 'playing' | 'paused' | 'over';
 
-export type Content = Array<string | HTMLElement>;
+export type { Content };
 
 interface Dialog {
   readonly title: string
@@ -37,10 +39,15 @@ export abstract class Shell extends HTMLElement {
   protected readonly sound = new Sound();
   /** Starts with the header. The game adds the rest. */
   protected readonly page: HTMLElement;
+  /** Markup for the start screen to show instead of the game's name */
+  protected readonly logo: string | undefined = undefined;
+  protected readonly backdrop: Backdrop | undefined = undefined;
+  private start: StartScreen | undefined; // made when the game is first on a page
   private readonly heading: string;
   private readonly soundButton = this.button('', () => { this.sound.toggle(); this.showSound(); });
   private readonly pauseButton = this.button('Pause', () => { this.pause(); });
   private readonly dialog = el('dialog');
+  private readonly countIn = new CountIn();
   private shown: Dialog | undefined; // in the dialog
   private shownAt = 0;
   private connection = new AbortController(); // ends when the game leaves the page
@@ -49,20 +56,23 @@ export abstract class Shell extends HTMLElement {
     super();
     this.heading = title;
     this.page = el('div', { className: 'page' }, el('header', {}, el('h1', {}, title), this.soundButton, this.pauseButton));
-    this.attachShadow({ mode: 'open' }).append(el('style', {}, styles), this.page, this.dialog);
+    this.attachShadow({ mode: 'open' }).append(el('style', {}, styles), this.page, this.countIn.element, this.dialog);
     this.showSound();
   }
 
   /** Replaces the one that's over */
   protected abstract newGame (): void;
-  /** Called with every change of state. Whatever moves should do so only while it's playing. */
+  /** Called with every change of state but to counting. Whatever moves should do so only while it's playing. */
   protected abstract setPlaying (playing: boolean): void;
-  protected abstract titleContent (): Content;
+  /** Called as the count before play carries on begins, from the click or key press that closed the dialog */
+  protected startCount? (): void;
+  protected abstract helpContent (): Content;
+  protected abstract creditsContent (): Content;
   protected abstract pauseContent (): Content;
   protected abstract formatScore (score: number): string;
   /** Adds what the game listens to outside itself, with the signal, which removes it when the game leaves the page */
   protected listen? (signal: AbortSignal): void;
-  /** Called with keys meant for the game, while it's playing. Escape pauses without it. */
+  /** Called with keys meant for the game, while it's playing or counting, so one held through the count works from the start. Escape pauses without it. */
   protected keyDown? (event: KeyboardEvent): void;
 
   connectedCallback (): void {
@@ -74,13 +84,15 @@ export abstract class Shell extends HTMLElement {
     if (this.dialog.open) { // it's back, and carries on from where it was
       this.focusAction();
     } else {
+      this.start ??= this.makeStart();
       this.enter('title');
-      this.showTitle();
+      this.start.focus();
     }
   }
 
   disconnectedCallback (): void {
     this.pause();
+    this.start?.stop();
     this.connection.abort();
     this.sound.close();
   }
@@ -99,7 +111,7 @@ export abstract class Shell extends HTMLElement {
   }
 
   protected readonly pause = (): void => {
-    if (this.state === 'playing') {
+    if (this.state === 'playing' || this.state === 'counting') {
       this.interrupt('Paused', this.pauseContent(), 'Resume');
     }
   };
@@ -107,7 +119,7 @@ export abstract class Shell extends HTMLElement {
   /** Pauses with a message of the game's own, such as between levels */
   protected interrupt (title: string, content: Content, action: string): void {
     this.enter('paused');
-    this.showDialog({ title, content, action, onClose: () => { this.play(); } });
+    this.showDialog({ title, content, action, onClose: () => { this.resume(); } });
   }
 
   /** Ends the game and shows how it went. The note goes before the player's best. */
@@ -138,23 +150,46 @@ export abstract class Shell extends HTMLElement {
     if (this.state === 'over') {
       this.newGame();
     }
-    if (this.state !== 'paused') {
+    if (this.state !== 'counting') {
       this.mine.refresh(); // a game may show the best during play
       this.scores?.start();
     }
-    // The dialog gives focus back to the button that opened it, where Space would press it instead of playing
+    this.ready();
+    this.enter('playing');
+  }
+
+  /** Counts in first, as the ball or a rock may be about to hit */
+  private resume (): void {
+    this.ready();
+    this.enter('counting');
+    this.countIn.start(() => { this.play(); });
+  }
+
+  private ready (): void {
+    // Focus is on Play, or on the button that opened the dialog, where Space would press it instead of playing
     (this.shadowRoot?.activeElement as HTMLElement | null)?.blur();
     this.sound.unlock();
-    this.enter('playing');
   }
 
   private enter (state: State): void {
     this.state = state;
     const playing = state === 'playing';
-    this.page.inert = !playing;
+    const active = playing || state === 'counting';
+    this.countIn.stop();
+    this.page.hidden = state === 'title'; // or it could make the start screen scroll
+    this.page.inert = !active;
     this.page.classList.toggle('playing', playing);
-    this.pauseButton.disabled = !playing;
-    this.setPlaying(playing);
+    this.pauseButton.disabled = !active;
+    if (state === 'title') {
+      this.start?.show();
+    } else {
+      this.start?.hide();
+    }
+    if (state === 'counting') {
+      this.startCount?.();
+    } else {
+      this.setPlaying(playing);
+    }
   }
 
   /** Keys typed into the page around the game, such as on its controls, are left alone */
@@ -166,7 +201,11 @@ export abstract class Shell extends HTMLElement {
     if (!this.ownsKey(event)) {
       return;
     }
-    if (this.state !== 'playing') {
+    if (this.state === 'title') {
+      if (event.key === 'Escape' && this.start?.back() === true) {
+        event.preventDefault();
+      }
+    } else if (this.state === 'paused' || this.state === 'over') {
       if (event.key === 'Escape') {
         event.preventDefault();
         if (this.shown?.canEscape?.() !== false) {
@@ -183,22 +222,29 @@ export abstract class Shell extends HTMLElement {
     }
   };
 
-  private showTitle (): void {
-    this.showDialog({
-      title: this.heading,
-      content: [...this.titleContent(), this.button('High Scores', () => { this.showScores(); }, 'other')],
-      action: 'Play',
-      onClose: () => { this.play(); }
+  private makeStart (): StartScreen {
+    const start = new StartScreen({
+      name: this.heading,
+      logo: this.logo,
+      backdrop: this.backdrop,
+      onPlay: () => { this.play(); },
+      pages: {
+        'High Scores': () => [this.openScores()],
+        'How to Play': () => this.helpContent(),
+        Credits: () => this.creditsContent()
+      }
     });
+    this.shadowRoot?.append(start.element);
+    return start;
   }
 
-  private showScores (): void {
+  private openScores (): HTMLElement {
     this.mine.refresh();
     const board = this.scoreboard(-1);
-    this.showDialog({ title: 'High Scores', content: [board.element], action: 'Play', onClose: () => { this.play(); } });
     if (this.scores !== undefined) {
       void board.connect(this.scores);
     }
+    return board.element;
   }
 
   private scoreboard (place: number): Scoreboard {
@@ -212,7 +258,7 @@ export abstract class Shell extends HTMLElement {
     this.dialog.ariaLabel = title;
     this.dialog.replaceChildren(
       el('h2', {}, title),
-      ...content.map((part) => typeof part === 'string' ? el('p', {}, part) : part),
+      ...parts(content),
       this.button(action, () => { this.closeDialog(); }, 'primary')
     );
     // Not modal, which would shut off the whole page around the game as well
@@ -227,7 +273,7 @@ export abstract class Shell extends HTMLElement {
     }
   }
 
-  /** Not the first button in the dialog, such as High Scores */
+  /** Not the first button in the dialog, such as a tab of the scores */
   private focusAction (): void {
     this.dialog.querySelector<HTMLElement>(':scope > .primary')?.focus();
   }

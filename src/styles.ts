@@ -70,8 +70,72 @@ dialog {
 h2 { margin: 4px 0 8px; font-size: 20px; }
 dialog p { margin: 0 0 18px; line-height: 1.5; white-space: pre-line; }
 
+/* The start screen. Every measure is of the box, so Play is in the same place in every game. */
+.start {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--fg);
+  text-align: center;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.start canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.main { position: absolute; inset: 0; }
+.main[inert] { visibility: hidden; } /* under a page that's open */
+.top {
+  position: absolute;
+  inset: 0 12px auto;
+  height: 50cqh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2.5cqh;
+}
+.start h1 { flex: none; font-size: min(12cqw, 14cqh); line-height: 1; }
+.start h1 svg { display: block; fill: currentColor; }
+.top p { margin: 0; font-size: clamp(13px, 2.6cqh, 17px); opacity: .85; }
+.play {
+  --height: clamp(46px, 10cqh, 60px);
+  position: absolute;
+  top: 53cqh;
+  left: calc(50% - 100px);
+  width: 200px;
+  height: var(--height);
+  background: var(--go, var(--accent));
+  color: var(--on-go, #fff);
+  font-size: clamp(20px, 4cqh, 26px);
+}
+.links { position: absolute; inset: auto 8px 2.5cqh; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.links button { min-height: 44px; padding: 0 12px; }
+.sub {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 5cqh 16px;
+  overflow: auto;
+  background: var(--veil, var(--bg));
+}
+/* In the middle, or from the top if it's too long to fit */
+.sub h2 { margin: auto 0 12px; font-size: 26px; }
+.sub > p { max-width: 420px; margin: 0 0 16px; line-height: 1.5; white-space: pre-line; }
+.sub .scores { width: min(288px, 100%); }
+.sub > button { flex: none; min-height: 44px; margin-bottom: auto; }
+@container (max-height: 400px) {
+  .links { bottom: 4px; }
+  .links button { min-height: 36px; }
+}
+@container (max-width: 340px) {
+  .links { gap: 4px; }
+  .links button { padding: 0 7px; font-size: 14px; }
+}
+
 /* High scores */
-dialog .other { margin: 0 8px 0 0; }
 .scores { margin-bottom: 16px; }
 .scores p { margin-bottom: 10px; }
 .scores form { display: flex; justify-content: center; gap: 8px; margin-bottom: 14px; }
@@ -104,6 +168,16 @@ dialog .other { margin: 0 8px 0 0; }
 .scores .none::before { content: none; }
 
 /* This game */
+.start {
+  --fg: #f1efe9;
+  --bg: #0a0d1e;
+  --key: rgb(70 82 120 / .75);
+  --go: #f08a24;
+  --on-go: #1a1005;
+  --veil: rgb(10 13 30 / .7);
+}
+.start h1 { color: #f3c27a; }
+.start h1 svg { width: min(74cqw, 72cqh); filter: drop-shadow(0 .9cqh 0 #8a4f1d) drop-shadow(0 .9cqh 0 #4b2a10); }
 .page canvas {
   display: block;
   width: 100%;

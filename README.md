@@ -59,4 +59,4 @@ document.querySelector('rocket-rubble').scores = {
 
 ## License
 
-The code is [MIT](LICENSE). The art has [its own license](LICENSE-ART.md): use it for anything with credit, except training AI. It includes AI-generated images, edited for the game.
+The code is [MIT](LICENSE). The art has [its own license](LICENSE-ART.md): use it for anything with credit, except training AI. It includes AI-generated images, edited for the game. The logo's lettering is from [Bungee](https://github.com/djrrb/Bungee) by David Jonathan Ross, under the SIL Open Font License.

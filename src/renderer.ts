@@ -30,7 +30,7 @@ export class Renderer {
   /** Once every picture has loaded, or failed to. Until then they're left out. */
   readonly loaded: Promise<unknown>;
   private readonly context: CanvasRenderingContext2D;
-  private readonly sprites = loadSprites();
+  readonly sprites = loadSprites();
   private field = FIELD;
   private sky = drawSky(FIELD);
   /** Pixels to leave above the status, for whatever the page has there */

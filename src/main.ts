@@ -66,11 +66,11 @@ class GameElement extends Shell {
     } else {
       this.loop.stop();
       this.sound.rest();
+      this.keys.releaseAll(); // not when play starts, as they may be held from the count
+      this.touches.clear();
     }
     this.hum();
-    this.keys.releaseAll();
     this.input = {};
-    this.touches.clear();
   }
 
   protected helpContent (): Content {
@@ -128,7 +128,7 @@ class GameElement extends Shell {
 
   /** Returns whether the key does anything */
   private press (code: string, repeat = false): boolean {
-    if (this.state !== 'playing') {
+    if (this.state !== 'playing' && this.state !== 'counting') {
       return false;
     }
     const once = action(code);

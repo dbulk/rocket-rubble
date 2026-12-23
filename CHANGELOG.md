@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- After a pause, a 3, 2, 1 shows over the game before play carries on, so you can see where the rocks are
 - The game opens on a start screen of its own, with rocks drifting by. High scores, how to play and credits open inside it
 - Pausing and the end of a game show over the dimmed game, with no box around them
 

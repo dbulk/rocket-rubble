@@ -80,6 +80,23 @@ dialog:not(:has(form)) {
 }
 dialog:not(:has(form)) h2 { font-size: 30px; }
 
+/* The count before play carries on. See-through, so it can't hide the ball. */
+.count {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  color: rgb(255 255 255 / .15);
+  font: 400 min(36cqw, 36cqh) system-ui, sans-serif;
+  -webkit-text-stroke: 3px #fff;
+  opacity: .6;
+  filter: drop-shadow(0 0 3px rgb(0 0 0 / .7));
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 /* The start screen. Every measure is of the box, so Play is in the same place in every game. */
 .start {
   position: absolute;

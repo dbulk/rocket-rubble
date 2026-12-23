@@ -73,7 +73,7 @@ test('a dialog can not be closed in its first moment', () => {
   assert.equal(game.now(), 'paused');
   wait(0.5);
   press('Escape');
-  assert.equal(game.now(), 'playing');
+  assert.equal(game.now(), 'counting');
 });
 
 test('Escape, the button and hiding the page all pause it, and the same game goes on', () => {
@@ -88,6 +88,7 @@ test('Escape, the button and hiding the page all pause it, and the same game goe
     assert.equal(look(game).title, 'Paused');
     wait(1);
     look(game).click('Resume');
+    wait(3.1);
     assert.equal(game.now(), 'playing');
   }
   assert.ok(!game.calls.includes('new'));
@@ -111,6 +112,7 @@ test('a game can stop between levels', () => {
   assert.match(look(game).text, /Well done/);
   wait(1);
   look(game).click('Start');
+  wait(3.1);
   assert.equal(game.now(), 'playing');
   assert.ok(!game.calls.includes('new'));
 });
@@ -187,6 +189,7 @@ test('the page hears of each new game, but not of a pause', () => {
   press('Escape');
   wait(1);
   press('Escape');
+  wait(3.1);
   assert.deepEqual(scores.calls, ['start']);
   game.end(0);
   wait(1);
@@ -243,6 +246,7 @@ test('put back on the page it is where it was', () => {
   assert.equal(look(game).title, 'Paused');
   wait(1);
   press('Escape');
+  wait(3.1);
   assert.equal(game.now(), 'playing');
   press('x');
   assert.deepEqual(game.keys, ['x']); // once, not once for each time it was added

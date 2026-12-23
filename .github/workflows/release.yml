@@ -39,7 +39,7 @@ jobs:
       - name: Zip the build
         run: |
           name="$(node -p "require('./package.json').name")-${GITHUB_REF_NAME//\//-}"
-          cp LICENSE screenshot.webp dist/
+          cp LICENSE LICENSE-ART.md screenshot.webp dist/
           if [ -f screenshot-dark.webp ]; then cp screenshot-dark.webp dist/; fi
           (cd dist && zip -qr "../$name.zip" .)
           echo "ZIP=$name.zip" >> "$GITHUB_ENV"

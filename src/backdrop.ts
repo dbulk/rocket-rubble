@@ -1,7 +1,6 @@
-import { reducedMotion } from './dom.ts';
+import { reducedMotion, type Backdrop } from '@dbulk/game-shell';
 import { seeded } from './random.ts';
 import { SPRITE_SIZE, type Sprites } from './sprites.ts';
-import type { Backdrop } from './start.ts';
 
 const STILL = 4; // seconds in, a moment with the rocket in view
 const STARS = 110;

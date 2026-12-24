@@ -118,3 +118,17 @@ test('a key held through the count works from the start, but one pressed and let
   press('ArrowLeft'); // lets go
   element.remove();
 });
+
+test('scores and settings from earlier versions are still there', () => {
+  for (const [key, saved] of [['mine', '[{"score":8250,"at":1766400000000}]'], ['best', '8250']]) {
+    localStorage.clear();
+    localStorage.setItem(`rocket-rubble:${key}`, saved);
+    localStorage.setItem('rocket-rubble:muted', 'true');
+    const element = document.createElement('rocket-rubble');
+    document.body.replaceChildren(element);
+    look(element).click('High Scores');
+    assert.match(look(element).text, /8,250/, key);
+    look(element).click('Sound: Off'); // throws if it isn't
+  }
+  localStorage.clear();
+});

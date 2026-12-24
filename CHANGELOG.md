@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The sound button works while the game is paused
+- For sites: set `byline` or `byline-logo` to put your name or logo on the start screen. It no longer says who made the game, which is under Credits
+
 ## v0.3.0 - 2026-12-22
 
 - After a pause, a 3, 2, 1 shows over the game before play carries on, so you can see where the rocks are

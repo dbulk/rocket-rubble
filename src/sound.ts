@@ -1,5 +1,5 @@
+import type { Volume } from '@dbulk/game-shell';
 import type { GameEvent } from './game.ts';
-import { load, save } from './storage.ts';
 
 const VOLUME = 0.08;
 const CRUNCH_VOLUME = 0.5;
@@ -38,12 +38,14 @@ export type Hum = 'thrust' | 'largeSaucer' | 'smallSaucer';
 const HUM_VOLUMES: Record<Hum, number> = { thrust: 0.25, largeSaucer: 0.03, smallSaucer: 0.03 };
 
 export class Sound {
-  muted = load('muted') === true;
-  /** Set from outside the game, from 0 to 1. Once set, it replaces the game's own on/off setting. */
-  hostVolume: number | undefined;
+  private readonly setting: Volume;
   private context: AudioContext | undefined;
   private resting: ReturnType<typeof setTimeout> | undefined;
   private readonly hums = new Map<Hum, { gain: GainNode, level: number }>();
+
+  constructor (volume: Volume) {
+    this.setting = volume;
+  }
 
   /** Browsers only allow sound after a click or key press, so call this from one */
   unlock (): void {
@@ -64,11 +66,6 @@ export class Sound {
     void this.context?.close();
     this.context = undefined;
     this.hums.clear(); // they belong to the old context
-  }
-
-  toggle (): void {
-    this.muted = !this.muted;
-    save('muted', this.muted);
   }
 
   play (event: GameEvent): void {
@@ -109,7 +106,7 @@ export class Sound {
   }
 
   private get volume (): number {
-    return this.hostVolume ?? (this.muted ? 0 : 1);
+    return this.setting.of('effects');
   }
 
   private startHum (context: AudioContext, hum: Hum): AudioNode {

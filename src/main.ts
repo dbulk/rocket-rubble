@@ -28,8 +28,6 @@ Code under the MIT license
 Art includes AI-generated images, edited for the game
 Logo lettering from Bungee by David Jonathan Ross`;
 
-const HEADER = 50; // pixels, where it's over the game
-
 const onButton = (event: Event): boolean => event.composedPath()[0] instanceof HTMLButtonElement;
 
 const formatScore = (score: number): string => score.toLocaleString();
@@ -50,6 +48,7 @@ class GameElement extends Shell {
   protected readonly sound = new Sound(this.volume);
   protected readonly logo = LOGO;
   protected readonly backdrop = new Drift(this.renderer.sprites);
+  private readonly header = this.page.querySelector('header') as HTMLElement;
   private readonly touchscreen = matchMedia('(pointer: coarse)');
 
   constructor () {
@@ -101,6 +100,7 @@ class GameElement extends Shell {
     this.addEventListener('fullscreenchange', this.fit, { signal });
     const resizing = new ResizeObserver(this.fit);
     resizing.observe(this);
+    resizing.observe(this.header); // it has no height until it's shown
     signal.addEventListener('abort', () => { resizing.disconnect(); });
     this.fit();
   }
@@ -122,7 +122,7 @@ class GameElement extends Shell {
     const fills = touchscreen.matches || this.matches(':fullscreen');
     this.page.classList.toggle('fill', fills);
     this.page.classList.toggle('touch', touchscreen.matches);
-    this.renderer.statusTop = fills ? HEADER : 0;
+    this.renderer.statusTop = fills ? this.header.offsetTop + this.header.offsetHeight + 4 : 0;
     if (!fills) {
       this.game.step(0, { field: FIELD });
     } else if (clientWidth > 0 && clientHeight > 0) {

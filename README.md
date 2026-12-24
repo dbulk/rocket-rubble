@@ -27,6 +27,14 @@ It fills the box it's given, so give it a height. The `index.html` in the folder
 
 On a touchscreen there are buttons instead. There, or when your page calls `requestFullscreen()` on the element, the game takes the shape of its box and fills it.
 
+### Your name or logo
+
+Set `byline`, `byline-logo` or both, and the start screen shows them under the game's name. With `byline-logo-dark` too, it shows whichever logo suits its background:
+
+```html
+<rocket-rubble byline="by Us" byline-logo="/logo.svg"></rocket-rubble>
+```
+
 ### Sound
 
 By itself the game has its own sound button. Set `effects-volume`, from 0 to 1, and it uses that and hides its button. The element's `channels` property lists the sounds it has, `['effects']` here.

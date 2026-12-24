@@ -1,14 +1,16 @@
+import { reducedMotion } from '@dbulk/game-shell';
+import { Shell, type Content } from '@dbulk/game-shell/shell';
 import { Drift } from './backdrop.ts';
-import { reducedMotion } from './dom.ts';
 import { Effects } from './effects.ts';
 import { Game, type Input } from './game.ts';
 import { Keys, Touches, action } from './input.ts';
 import { LOGO } from './logo.ts';
 import { Loop } from './loop.ts';
 import { Renderer } from './renderer.ts';
-import { Shell, type Content } from './shell.ts';
 import { FIELD, shapeField } from './space.ts';
 import { makePads } from './touchpad.ts';
+import { Sound } from './sound.ts';
+import styles from './styles.ts';
 
 const HELP = `Turn: ←/→ or A/D
 Thrust: ↑ or W
@@ -45,12 +47,19 @@ class GameElement extends Shell {
   private readonly keys = new Keys();
   private readonly touches = new Touches((code) => { this.press(code); }, (code) => { this.keys.release(code); });
   private readonly renderer = new Renderer();
+  protected readonly sound = new Sound(this.volume);
   protected readonly logo = LOGO;
   protected readonly backdrop = new Drift(this.renderer.sprites);
   private readonly touchscreen = matchMedia('(pointer: coarse)');
 
   constructor () {
-    super('Rocket Rubble');
+    super({
+      name: 'Rocket Rubble',
+      prefix: 'rocket-rubble:',
+      styles,
+      countIn: true,
+      scores: { board: 'main', format: formatScore, oldKey: 'best' } // best is from before v0.2.0
+    });
     this.renderer.canvas.role = 'img';
     this.page.append(this.renderer.canvas, ...makePads(this.touches));
     void this.renderer.loaded.then(() => { this.draw(); this.backdrop.draw(); });
@@ -83,10 +92,6 @@ class GameElement extends Shell {
 
   protected pauseContent (): Content {
     return this.helpContent();
-  }
-
-  protected formatScore (score: number): string {
-    return formatScore(score);
   }
 
   protected listen (signal: AbortSignal): void {
@@ -146,7 +151,7 @@ class GameElement extends Shell {
       this.effects.react(event, reducedMotion());
     }
     if (game.over) {
-      this.finish(game.score, `${formatScore(game.score)} points`);
+      this.finish(`${formatScore(game.score)} points`, { score: game.score });
     }
   }
 

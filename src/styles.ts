@@ -25,7 +25,8 @@ export default `
 .pad { display: none; }
 .fill { position: absolute; inset: 0; width: auto; padding: 0; background: #0d1020; color: #f1efe9; }
 .fill canvas { position: absolute; inset: 0; height: 100%; margin: 0; border-radius: 0; object-fit: contain; touch-action: none; }
-.fill header { position: relative; z-index: 1; padding: 8px 12px 0; }
+.fill header { padding: 8px 12px 0; }
+.fill header > * { position: relative; z-index: 1; }
 .fill button { background: rgb(120 135 175 / .35); color: #f1efe9; }
 .touch .pad {
   position: absolute;

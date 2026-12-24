@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.3.2 - 2026-12-24
+
+- For sites: the screenshot shows only the play, without the title and buttons
+
 ## v0.3.1 - 2026-12-23
 
 - The sound button works while the game is paused

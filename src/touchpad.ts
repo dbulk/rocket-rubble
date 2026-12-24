@@ -1,4 +1,4 @@
-import { el } from './dom.ts';
+import { el } from '@dbulk/game-shell';
 import type { Touches } from './input.ts';
 
 const BUTTONS = {

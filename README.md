@@ -29,7 +29,7 @@ On a touchscreen there are buttons instead. There, or when your page calls `requ
 
 ### Your name or logo
 
-Set `byline`, `byline-logo` or both, and the start screen shows them under the game's name:
+Set `byline`, `byline-logo` or both, and the start screen shows them under the game's name. With `byline-logo-dark` too, it shows whichever logo suits its background:
 
 ```html
 <rocket-rubble byline="by Us" byline-logo="/logo.svg"></rocket-rubble>

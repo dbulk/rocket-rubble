@@ -1,6 +1,6 @@
 export default `
 /* As wide as its height leaves room for */
-.page { width: min(100%, max(200px, (100cqh - 72px) * 4 / 3), 960px); margin: 0 auto; padding: 10px; }
+.page { width: min(100%, max(calc(200 * var(--px)), (100cqh - calc(72 * var(--px))) * 4 / 3)); margin: 0 auto; padding: calc(10 * var(--px)); }
 .start {
   --fg: #f1efe9;
   --bg: #0a0d1e;
@@ -14,8 +14,8 @@ export default `
 .page canvas {
   display: block;
   width: 100%;
-  margin-top: 10px;
-  border-radius: 6px;
+  margin-top: calc(10 * var(--px));
+  border-radius: calc(6 * var(--px));
   user-select: none;
   -webkit-user-select: none;
 }
@@ -25,23 +25,23 @@ export default `
 .pad { display: none; }
 .fill { position: absolute; inset: 0; width: auto; padding: 0; background: #0d1020; color: #f1efe9; }
 .fill canvas { position: absolute; inset: 0; height: 100%; margin: 0; border-radius: 0; object-fit: contain; touch-action: none; }
-.fill header { padding: 8px 12px 0; }
+.fill header { padding: calc(8 * var(--px)) calc(12 * var(--px)) 0; }
 .fill header > * { position: relative; z-index: 1; }
 .fill button { background: rgb(120 135 175 / .35); color: #f1efe9; }
 .touch .pad {
   position: absolute;
-  bottom: 12px;
+  bottom: calc(12 * var(--px));
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  width: min(200px, 50% - 16px);
+  gap: calc(8 * var(--px));
+  width: min(calc(200 * var(--px)), 50% - calc(16 * var(--px)));
   touch-action: none;
 }
-.touch .turn { left: 12px; }
-.touch .act { right: 12px; }
-.pad button { height: 78px; padding: 0; touch-action: none; -webkit-touch-callout: none; }
-.pad .arrowdown { grid-column: 1 / -1; height: 44px; }
+.touch .turn { left: calc(12 * var(--px)); }
+.touch .act { right: calc(12 * var(--px)); }
+.pad button { height: calc(78 * var(--px)); padding: 0; touch-action: none; -webkit-touch-callout: none; }
+.pad .arrowdown { grid-column: 1 / -1; height: calc(44 * var(--px)); }
 .touch .space { background: rgb(47 111 189 / .6); }
 .pad button:active { filter: brightness(1.4); }
-.turn button { font-size: 26px; }
+.turn button { font-size: calc(26 * var(--px)); }
 `;

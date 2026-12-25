@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.4.1 - 2026-12-24
 
 - On a phone, the touch buttons are slimmer and see-through
 - Menu, on the pause screen, goes back to the start screen, where you can resume

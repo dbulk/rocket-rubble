@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.4.1 - 2026-12-24
+
+- On a phone, the touch buttons are slimmer and see-through
+- Menu, on the pause screen, goes back to the start screen, where you can resume
+- For sites: the game fires `startopen` and `startclose` as its start screen opens and closes, so your page can make room for the play
+
 ## v0.4.0 - 2026-12-24
 
 - On a big screen the buttons and text are larger, and the drawing is sharper. The game also fills a large box when it isn't in full screen

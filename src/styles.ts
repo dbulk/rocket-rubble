@@ -1,4 +1,6 @@
 export default `
+/* A phone's edges, beside the game, take this color */
+@media (pointer: coarse) { :host { --fg: #f1efe9; --bg: #0d1020; } }
 /* As wide as its height leaves room for */
 .page { width: min(100%, max(calc(200 * var(--px)), (100cqh - calc(72 * var(--px))) * 4 / 3)); margin: 0 auto; padding: calc(10 * var(--px)); }
 .start {
@@ -44,4 +46,8 @@ export default `
 .touch .space { background: rgb(47 111 189 / .6); }
 .pad button:active { filter: brightness(1.4); }
 .turn button { font-size: calc(26 * var(--px)); }
+@container (max-width: 500px) or (max-height: 500px) {
+  .pad button { height: 60px; opacity: .8; }
+  .pad .arrowdown { height: 34px; }
+}
 `;

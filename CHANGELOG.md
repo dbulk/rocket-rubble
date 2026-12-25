@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.4.0 - 2026-12-24
 
 - On a big screen the buttons and text are larger, and the drawing is sharper. The game also fills a large box when it isn't in full screen
 

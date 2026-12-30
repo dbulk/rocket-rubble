@@ -1,4 +1,4 @@
-import { reducedMotion } from '@dbulk/game-shell';
+import { el, link, reducedMotion } from '@dbulk/game-shell';
 import { Shell, type Content } from '@dbulk/game-shell/shell';
 import { Drift } from './backdrop.ts';
 import { Effects } from './effects.ts';
@@ -23,10 +23,14 @@ const TOUCH_HELP = `Shoot the rocks, and don't let them hit you.
 Shoot saucers for powerups.
 Hyperspace takes you anywhere, if you dare.`;
 
-const CREDITS = `Made by Dave Bulkin
-Code under the MIT license
-Art includes AI-generated images, edited for the game
-Logo lettering from Bungee by David Jonathan Ross`;
+const REPO = 'https://github.com/dbulk/rocket-rubble';
+
+const credits = (): Content => [
+  el('p', {}, 'Made by ', link('Dave Bulkin', 'https://dave.bulkin.net'),
+    '\nCode on ', link('GitHub', REPO), ', under the ', link('MIT license', `${REPO}/blob/main/LICENSE`),
+    '\nArt includes AI-generated images, edited for the game, under ', link('its own license', `${REPO}/blob/main/LICENSE-ART.md`),
+    '\nLogo lettering from ', link('Bungee', 'https://github.com/djrrb/Bungee'), ' by David Jonathan Ross')
+];
 
 const onButton = (event: Event): boolean => event.composedPath()[0] instanceof HTMLButtonElement;
 
@@ -86,7 +90,7 @@ class GameElement extends Shell {
   }
 
   protected creditsContent (): Content {
-    return [CREDITS];
+    return credits();
   }
 
   protected pauseContent (): Content {

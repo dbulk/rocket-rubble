@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Credits links to the game's code, its license and what it's made with, each in a new tab
+- For sites: your logo goes on the credits page, with `credits-logo` and `credits-logo-dark`. `byline-logo` and `byline-logo-dark` are gone
+
 ## v0.4.1 - 2026-12-24
 
 - On a phone, the touch buttons are slimmer and see-through
